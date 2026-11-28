@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { About } from "@/components/site/About";
@@ -12,12 +12,14 @@ import { Tests } from "@/components/site/Tests";
 import {
   DAYS,
   HOME_VISIT_ID,
-  centers,
-  doctors,
-  testCategories,
+  centers as fallbackCenters,
+  doctors as fallbackDoctors,
+  testCategories as fallbackTestCategories,
+  type Center,
   type CenterType,
   type Day,
   type Doctor,
+  type TestCategory,
 } from "@/data/clinicData";
 import {
   channelingCenters,
@@ -26,8 +28,8 @@ import {
   getCities,
   getSpecialties,
 } from "@/lib/clinic";
+import { loadLiveClinicData } from "@/lib/clinicAdapter";
 
-// Filters live in the URL so a filtered view can be shared or bookmarked.
 interface HomeSearch {
   type?: CenterType;
   city?: string;
@@ -52,8 +54,6 @@ const TITLE = "Laksetha Diagnostic Service | Lab Tests & Doctor Channeling in Sr
 const DESCRIPTION =
   "Accurate laboratory testing, home-visit blood collection and specialist doctor channeling. Find a center, see doctor timetables and book on WhatsApp.";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): HomeSearch => {
     const text = (key: string) => {
@@ -84,7 +84,6 @@ export const Route = createFileRoute("/")({
 });
 
 function scrollToSection(id: string) {
-  // Wait a frame so the section reflects the new filters or form values first.
   requestAnimationFrame(() => {
     document.getElementById(id)?.scrollIntoView({ block: "start" });
   });
@@ -94,6 +93,23 @@ function Index() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [booking, setBooking] = useState<BookingState>(EMPTY_BOOKING);
+
+  const [centers, setCenters] = useState<Center[]>(fallbackCenters);
+  const [doctors, setDoctors] = useState<Doctor[]>(fallbackDoctors);
+  const [testCategories, setTestCategories] = useState<TestCategory[]>(fallbackTestCategories);
+
+  useEffect(() => {
+    let active = true;
+    loadLiveClinicData().then((live) => {
+      if (!active) return;
+      setCenters(live.centers);
+      setDoctors(live.doctors);
+      setTestCategories(live.testCategories);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const updateSearch = (patch: HomeSearchPatch) => {
     void navigate({
@@ -105,7 +121,6 @@ function Index() {
   };
 
   const channeling = channelingCenters(centers);
-  // Ignore a center in the URL that no longer exists.
   const centerId = channeling.some((c) => c.id === search.center) ? search.center : undefined;
 
   const visibleCenters = filterCenters(centers, { type: search.type, city: search.city });
@@ -116,7 +131,6 @@ function Index() {
   });
 
   const bookDoctor = (doctor: Doctor) => {
-    // Prefer the center the visitor is filtering by, when this doctor visits it.
     const session =
       doctor.sessions.find((s) => s.centerId === centerId) ?? doctor.sessions[0];
     setBooking((prev) => ({

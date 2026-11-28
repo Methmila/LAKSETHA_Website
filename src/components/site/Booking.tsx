@@ -10,6 +10,7 @@ import {
   type Doctor,
   type TestCategory,
 } from "@/data/clinicData";
+import { submitBookingAndGetWhatsAppUrl } from "@/lib/backendApi";
 import { channelingCenters, doctorsAtCenter, formatSession } from "@/lib/clinic";
 import {
   buildChannelingMessage,
@@ -24,10 +25,8 @@ export type BookingMode = "channeling" | "test";
 
 export interface BookingState {
   mode: BookingMode;
-  /** Channeling center id (Doctor Channeling tab). */
   centerId: string;
   doctorId: string;
-  /** Center id or HOME_VISIT_ID (Diagnostic / Blood Test tab). */
   location: string;
   testId: string;
   date: string;
@@ -43,6 +42,9 @@ export const EMPTY_BOOKING: BookingState = {
   date: "",
   patientName: "",
 };
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (id?: string) => Boolean(id && UUID_REGEX.test(id));
 
 const fieldClass =
   "h-12 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive";
@@ -91,7 +93,8 @@ export function Booking({
   testCategories: TestCategory[];
 }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
-  // Today's date is only known in the visitor's browser, so it is set after the page loads.
+  const [submitting, setSubmitting] = useState(false);
+  const [lastRefCode, setLastRefCode] = useState<string | null>(null);
   const [minDate, setMinDate] = useState<string>();
   useEffect(() => setMinDate(format(new Date(), "yyyy-MM-dd")), []);
 
@@ -135,7 +138,7 @@ export function Booking({
           date: dateLabel || blank,
         });
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const next: Record<string, string> = {};
     if (value.mode === "channeling") {
@@ -146,11 +149,41 @@ export function Booking({
       if (!test) next["booking-test"] = "Please choose a test.";
     }
     if (!value.date) next["booking-date"] = "Please choose a preferred date.";
-    else if (minDate && value.date < minDate) next["booking-date"] = "Please choose today or a later date.";
+    else if (minDate && value.date < minDate)
+      next["booking-date"] = "Please choose today or a later date.";
     if (!name) next["booking-name"] = "Please enter the patient's name.";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    window.open(whatsappUrl(message), "_blank", "noopener,noreferrer");
+
+    setSubmitting(true);
+    setLastRefCode(null);
+
+    try {
+      const isHomeVisit = value.mode === "test" && value.location === HOME_VISIT_ID;
+      const selectedCenter = value.mode === "channeling" ? center : locationCenter;
+
+      const { referenceCode, whatsappUrl: liveWaUrl } = await submitBookingAndGetWhatsAppUrl({
+        booking_type: value.mode,
+        patient_name: name,
+        center_id: selectedCenter && isUuid(selectedCenter.id) ? selectedCenter.id : null,
+        center_name: selectedCenter ? `${selectedCenter.name} (${selectedCenter.city})` : undefined,
+        center_whatsapp: selectedCenter?.whatsappNumber,
+        is_home_visit: isHomeVisit,
+        doctor_id: doctor && isUuid(doctor.id) ? doctor.id : null,
+        doctor_name: doctor ? `${doctor.name} (${doctor.specialty})` : undefined,
+        test_id: test && isUuid(test.id) ? test.id : null,
+        test_name: test?.name,
+        preferred_date: value.date,
+      });
+
+      setLastRefCode(referenceCode);
+      window.open(liveWaUrl, "_blank", "noopener,noreferrer");
+    } catch {
+      // Fallback to direct WhatsApp link so patients are never blocked if offline
+      window.open(whatsappUrl(message), "_blank", "noopener,noreferrer");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const invalid = (id: string) =>
@@ -340,10 +373,21 @@ export function Booking({
               </Field>
 
               <div className="sm:col-span-2">
-                <Button type="submit" variant="whatsapp" className="h-13 w-full text-base">
+                <Button
+                  type="submit"
+                  variant="whatsapp"
+                  disabled={submitting}
+                  className="h-13 w-full text-base"
+                >
                   <WhatsAppIcon className="size-5!" />
-                  Send Request via WhatsApp
+                  {submitting ? "Saving & Opening WhatsApp..." : "Send Request via WhatsApp"}
                 </Button>
+                {lastRefCode && (
+                  <p className="mt-3 rounded-lg bg-emerald-50 p-2.5 text-center text-sm font-medium text-emerald-800">
+                    Request recorded! Your Reference ID is{" "}
+                    <span className="font-mono font-bold">{lastRefCode}</span>.
+                  </p>
+                )}
                 <p className="mt-3 text-center text-sm text-muted-foreground">
                   Nothing is sent until you press send in WhatsApp.
                 </p>

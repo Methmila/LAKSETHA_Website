@@ -60,22 +60,31 @@ export async function fetchDiagnosticTests(): Promise<DiagnosticTest[]> {
 export interface CreateBookingInput {
   booking_type: BookingType;
   patient_name: string;
-  patient_phone?: string;
-  center_id?: string | null;
-  center_name?: string;
-  center_whatsapp?: string;
-  is_home_visit?: boolean;
-  doctor_id?: string | null;
-  doctor_name?: string;
-  test_id?: string | null;
-  test_name?: string;
+  patient_phone?: string | undefined;
+  center_id?: string | null | undefined;
+  center_name?: string | undefined;
+  center_whatsapp?: string | undefined;
+  is_home_visit?: boolean | undefined;
+  doctor_id?: string | null | undefined;
+  doctor_name?: string | undefined;
+  test_id?: string | null | undefined;
+  test_name?: string | undefined;
   preferred_date: string;
-  notes?: string;
+  notes?: string | undefined;
 }
 
 function generateReferenceCode(): string {
   const randomDigits = Math.floor(1000 + Math.random() * 9000);
   return `LKS-${randomDigits}`;
+}
+
+function normalizeWhatsAppNumber(raw?: string): string {
+  const digits = (raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0') && digits.length === 10) {
+    return `94${digits.slice(1)}`;
+  }
+  return digits;
 }
 
 export async function submitBookingAndGetWhatsAppUrl(input: CreateBookingInput): Promise<{
@@ -99,11 +108,10 @@ export async function submitBookingAndGetWhatsAppUrl(input: CreateBookingInput):
 
   if (error) throw error;
 
-const targetNumber = (
-  input.center_whatsapp ||
-  import.meta.env['VITE_DEFAULT_WHATSAPP'] ||
-  '94771234567'
-).replace(/\D/g, '');
+  const targetNumber =
+    normalizeWhatsAppNumber(input.center_whatsapp) ||
+    normalizeWhatsAppNumber(import.meta.env['VITE_DEFAULT_WHATSAPP'] as string) ||
+    '94787002878';
 
   const lines = [
     `*Laksetha Diagnostic Service - New Request*`,
@@ -122,7 +130,7 @@ const targetNumber = (
     input.notes ? `Notes: ${input.notes}` : null,
   ].filter(Boolean);
 
-  const whatsappUrl = `https://wa.me/${targetNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
+  const whatsappUrl = `https://api.whatsapp.com/send?phone=${targetNumber}&text=${encodeURIComponent(lines.join('\n'))}`;
   return { referenceCode, whatsappUrl };
 }
 
