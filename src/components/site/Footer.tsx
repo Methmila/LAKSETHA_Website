@@ -14,7 +14,16 @@ export function Footer() {
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <img
+              src="/logo.png"
+              alt="Laksetha Diagnostic Service Logo"
+              className="size-9 rounded-xl object-contain"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+                e.currentTarget.nextElementSibling?.classList.remove("hidden");
+              }}
+            />
+            <div className="hidden size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <Activity className="size-5" />
             </div>
             <span className="text-lg font-bold">{contact.name}</span>

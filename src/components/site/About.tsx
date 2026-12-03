@@ -3,11 +3,15 @@ import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   Award,
+  Calendar,
   Camera,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FlaskConical,
   HeartPulse,
   Newspaper,
+  Pin,
   Share2,
 } from "lucide-react";
 
@@ -34,17 +38,27 @@ const HIGHLIGHTS = [
   },
 ];
 
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const ROTATION_INTERVAL_MS = 60_000; // 1 minute
+
 export function About() {
-  const [galleryItems, setGalleryItems] = useState<NewsItem[]>(fallbackNewsPosts);
+  const [spotlightItems, setSpotlightItems] = useState<NewsItem[]>(fallbackNewsPosts);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     let active = true;
     fetchNewsPosts()
       .then((posts) => {
         if (!active || posts.length === 0) return;
-        const mapped: NewsItem[] = posts
-          .filter((p) => p.is_published)
-          .slice(0, 4)
+        const now = Date.now();
+
+        const recentOrPinned: NewsItem[] = posts
+          .filter((p) => {
+            if (!p.is_published) return false;
+            if (p.is_pinned) return true;
+            const createdTime = new Date(p.created_at).getTime();
+            return !Number.isNaN(createdTime) && now - createdTime <= SEVEN_DAYS_MS;
+          })
           .map((p) => ({
             id: p.id,
             title: p.title,
@@ -53,9 +67,12 @@ export function About() {
             content: p.content,
             imageUrl: p.image_url,
             isFeaturedPhoto: p.is_featured_photo,
+            isPinned: Boolean(p.is_pinned),
             createdAt: p.created_at,
           }));
-        if (mapped.length > 0) setGalleryItems(mapped);
+
+        setSpotlightItems(recentOrPinned);
+        setActiveIndex(0);
       })
       .catch(() => {
         // Keep fallback items if offline
@@ -64,6 +81,31 @@ export function About() {
       active = false;
     };
   }, []);
+
+  // Auto-rotate every 1 minute
+  useEffect(() => {
+    if (spotlightItems.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % spotlightItems.length);
+    }, ROTATION_INTERVAL_MS);
+
+    return () => window.clearInterval(timer);
+  }, [spotlightItems.length]);
+
+  const count = spotlightItems.length;
+  const safeIndex = count > 0 ? activeIndex % count : 0;
+  const prevIndex = count > 1 ? (safeIndex - 1 + count) % count : -1;
+  const nextIndex = count > 1 ? (safeIndex + 1) % count : -1;
+
+  const goPrev = () => {
+    if (count <= 1) return;
+    setActiveIndex((prev) => (prev - 1 + count) % count);
+  };
+
+  const goNext = () => {
+    if (count <= 1) return;
+    setActiveIndex((prev) => (prev + 1) % count);
+  };
 
   const socials = [
     {
@@ -95,6 +137,34 @@ export function About() {
       color: "hover:border-teal-500/40 hover:bg-teal-500/5",
     },
   ];
+
+  const renderBlurredSideCard = (item: NewsItem, onClick: () => void, label: string) => (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="hidden lg:flex flex-col text-left overflow-hidden rounded-2xl border border-border/70 bg-background/80 scale-95 opacity-60 blur-[2.5px] transition-all duration-700 hover:blur-[1px] hover:opacity-85 cursor-pointer select-none"
+    >
+      <div className="aspect-[16/10] w-full overflow-hidden bg-secondary">
+        <img
+          src={item.imageUrl || labTechnologistImg}
+          alt={item.title}
+          className="h-full w-full object-cover"
+        />
+      </div>
+      <div className="p-4">
+        <span className="inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+          {item.category}
+        </span>
+        <h4 className="mt-2 line-clamp-1 font-semibold text-foreground">{item.title}</h4>
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+          {item.summary}
+        </p>
+      </div>
+    </button>
+  );
+
+  const activeItem = count > 0 ? spotlightItems[safeIndex] : undefined;
 
   return (
     <section id="about" className="border-b border-border/60 bg-secondary/40 py-16 sm:py-24">
@@ -139,56 +209,160 @@ export function About() {
           </div>
         </div>
 
-        {/* 2. Company Photo Gallery & Recent Updates */}
+        {/* 2. Auto-Rotating Center-Focus News & Photo Spotlight */}
         <div className="rounded-3xl border border-border bg-card p-6 shadow-soft sm:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-primary uppercase">
                 <Camera className="size-4" />
-                Inside Laksetha & Community Updates
+                Latest Weekly Highlights & Pinned Updates
               </div>
               <h3 className="mt-1 text-2xl font-bold text-foreground">
-                Our Facilities, Team & Recent Highlights
+                Inside Laksetha & Community News
               </h3>
             </div>
-            <Link
-              to="/news"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/15"
-            >
-              <Newspaper className="size-4" />
-              View All News & Photos
-              <ArrowUpRight className="size-4" />
-            </Link>
+
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              {count > 1 && (
+                <div className="flex items-center gap-1.5 mr-1">
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    aria-label="Previous news"
+                    className="inline-flex size-9 items-center justify-center rounded-xl border border-border bg-background text-foreground transition-colors hover:bg-secondary"
+                  >
+                    <ChevronLeft className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    aria-label="Next news"
+                    className="inline-flex size-9 items-center justify-center rounded-xl border border-border bg-background text-foreground transition-colors hover:bg-secondary"
+                  >
+                    <ChevronRight className="size-4" />
+                  </button>
+                </div>
+              )}
+
+              <Link
+                to="/news"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/15"
+              >
+                <Newspaper className="size-4" />
+                All News
+                <ArrowUpRight className="size-4" />
+              </Link>
+            </div>
           </div>
 
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {galleryItems.slice(0, 3).map((item) => (
-              <Link
-                key={item.id}
-                to="/news"
-                className="group overflow-hidden rounded-2xl border border-border bg-background transition-all hover:-translate-y-0.5 hover:shadow-card"
+          {activeItem ? (
+            <div className="mt-8">
+              <div
+                className={
+                  count >= 3
+                    ? "grid items-center gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.35fr)_minmax(0,0.85fr)]"
+                    : count === 2
+                      ? "grid items-center gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]"
+                      : "mx-auto max-w-2xl"
+                }
               >
-                <div className="aspect-[16/10] w-full overflow-hidden bg-secondary">
-                  <img
-                    src={item.imageUrl || labTechnologistImg}
-                    alt={item.title}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
+                {/* Left Blurred Card (when 3 or more items) */}
+                {count >= 3 &&
+                  prevIndex >= 0 &&
+                  spotlightItems[prevIndex] &&
+                  renderBlurredSideCard(spotlightItems[prevIndex], goPrev, "Show previous news")}
+
+                {/* Center Enlarged & Sharp Active Card */}
+                <Link
+                  key={activeItem.id}
+                  to="/news"
+                  className="group relative z-10 overflow-hidden rounded-3xl border-2 border-primary/25 bg-background shadow-xl transition-all duration-700 hover:border-primary/50"
+                >
+                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-secondary">
+                    <img
+                      src={activeItem.imageUrl || labTechnologistImg}
+                      alt={activeItem.title}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-background/90 px-3 py-1 text-xs font-bold text-primary shadow-xs backdrop-blur-xs">
+                        {activeItem.category}
+                      </span>
+                      {activeItem.isPinned && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/95 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
+                          <Pin className="size-3" />
+                          Pinned
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-5 sm:p-6">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="size-3.5 text-primary" />
+                        {new Date(activeItem.createdAt).toLocaleDateString()}
+                      </span>
+                      {count > 1 && (
+                        <span>
+                          {safeIndex + 1} of {count} · Switches every 1 min
+                        </span>
+                      )}
+                    </div>
+
+                    <h4 className="mt-2 text-xl font-bold text-foreground group-hover:text-primary sm:text-2xl">
+                      {activeItem.title}
+                    </h4>
+                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+                      {activeItem.summary}
+                    </p>
+                    <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                      Read full story & view gallery
+                      <ArrowUpRight className="size-3.5" />
+                    </div>
+                  </div>
+                </Link>
+
+                {/* Right Blurred Card (when 2 or more items) */}
+                {count >= 2 &&
+                  nextIndex >= 0 &&
+                  spotlightItems[nextIndex] &&
+                  renderBlurredSideCard(spotlightItems[nextIndex], goNext, "Show next news")}
+              </div>
+
+              {/* Slide Dot Indicators */}
+              {count > 1 && (
+                <div className="mt-6 flex items-center justify-center gap-2">
+                  {spotlightItems.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-label={`View slide ${idx + 1}`}
+                      onClick={() => setActiveIndex(idx)}
+                      className={`h-2 rounded-full transition-all ${
+                        idx === safeIndex
+                          ? "w-7 bg-primary"
+                          : "w-2 bg-border hover:bg-muted-foreground/50"
+                      }`}
+                    />
+                  ))}
                 </div>
-                <div className="p-4">
-                  <span className="inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                    {item.category}
-                  </span>
-                  <h4 className="mt-2 line-clamp-1 font-semibold text-foreground group-hover:text-primary">
-                    {item.title}
-                  </h4>
-                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                    {item.summary}
-                  </p>
-                </div>
+              )}
+            </div>
+          ) : (
+            <div className="mt-6 rounded-2xl border border-border bg-background p-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                No new or pinned announcements this week.
+              </p>
+              <Link
+                to="/news"
+                className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+              >
+                Browse past posts in News Archive
+                <ArrowUpRight className="size-4" />
               </Link>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* 3. Official Social Media Channels */}

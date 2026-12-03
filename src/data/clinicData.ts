@@ -46,14 +46,14 @@ export const contact = {
   name: "Laksetha Diagnostic Service",
   /** WhatsApp number in international format, digits only (no +, spaces or leading 0). */
   whatsappNumber: "94716904455",
-  emergencyHotline: "+94 11 000 0000",
-  email: "info@laksethadiagnostics.lk",
+  emergencyHotline: "+94 71 448 8862",
+  email: "laksethawariyapola@gmail.com",
   workingHours: [
     { label: "Monday – Saturday", value: "6:30 AM – 8:00 PM" },
     { label: "Sunday & Poya days", value: "7:00 AM – 1:00 PM" },
   ],
   socialLinks: {
-    facebook: "https://facebook.com",
+    facebook: "https://www.facebook.com/profile.php?id=61552007266113",
     instagram: "https://instagram.com",
     youtube: "https://youtube.com",
     tiktok: "https://tiktok.com",
@@ -130,6 +130,8 @@ export interface Doctor {
   name: string;
   specialty: string;
   qualifications: string;
+  gender?: "male" | "female" | undefined;
+  imageUrl?: string | null | undefined;
   /** One entry per center and time slot. */
   sessions: DoctorSession[];
 }
@@ -281,6 +283,7 @@ export interface NewsItem {
   content?: string | null | undefined;
   imageUrl?: string | null | undefined;
   isFeaturedPhoto?: boolean | undefined;
+  isPinned?: boolean | undefined;
   createdAt: string;
 }
 
@@ -295,6 +298,7 @@ export const fallbackNewsPosts: NewsItem[] = [
       "Equipped with modern automated analyzers and experienced medical technologists, our laboratories ensure fast and reliable diagnostic reports alongside comfortable specialist channeling facilities.",
     imageUrl: "",
     isFeaturedPhoto: true,
+    isPinned: true,
     createdAt: new Date().toISOString(),
   },
   {
@@ -307,6 +311,20 @@ export const fallbackNewsPosts: NewsItem[] = [
       "Elderly patients and busy families can now schedule morning fasting blood tests and routine panels from home with digital report delivery.",
     imageUrl: "",
     isFeaturedPhoto: false,
+    isPinned: true,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "digital-reports",
+    title: "Instant WhatsApp Lab Report Delivery Service",
+    category: "Patient Care",
+    summary:
+      "Receive verified laboratory test reports directly on your mobile phone via WhatsApp without waiting in queues.",
+    content:
+      "Once your samples are analyzed and verified by our senior medical laboratory technologists, digital copies are sent straight to your WhatsApp.",
+    imageUrl: "",
+    isFeaturedPhoto: false,
+    isPinned: true,
     createdAt: new Date().toISOString(),
   },
 ];

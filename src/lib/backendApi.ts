@@ -179,6 +179,11 @@ export async function updateBookingStatus(id: string, status: BookingStatus) {
   if (error) throw error;
 }
 
+export async function updateBooking(id: string, updates: Partial<Booking>) {
+  const { error } = await supabase.from('bookings').update(updates).eq('id', id);
+  if (error) throw error;
+}
+
 export async function saveCenter(center: Partial<Center>) {
   const { error } = center.id
     ? await supabase.from('centers').update(center).eq('id', center.id)
@@ -205,10 +210,9 @@ export async function deleteDoctor(id: string) {
 }
 
 export async function saveSchedule(schedule: Partial<DoctorSchedule>) {
-  const { center: _ignored, ...payload } = schedule;
-  const { error } = payload.id
-    ? await supabase.from('doctor_schedules').update(payload).eq('id', payload.id)
-    : await supabase.from('doctor_schedules').insert(payload);
+  const { error } = schedule.id
+    ? await supabase.from('doctor_schedules').update(schedule).eq('id', schedule.id)
+    : await supabase.from('doctor_schedules').insert(schedule);
   if (error) throw error;
 }
 
@@ -265,5 +269,19 @@ export async function uploadNewsImage(file: File): Promise<string> {
   if (error) throw error;
 
   const { data } = supabase.storage.from('news-images').getPublicUrl(filePath);
+  return data.publicUrl;
+}
+
+export async function uploadDoctorImage(file: File): Promise<string> {
+  const ext = file.name.split('.').pop() || 'jpg';
+  const filePath = `profiles/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+  const { error } = await supabase.storage
+    .from('doctor-images')
+    .upload(filePath, file, { cacheControl: '3600', upsert: false });
+
+  if (error) throw error;
+
+  const { data } = supabase.storage.from('doctor-images').getPublicUrl(filePath);
   return data.publicUrl;
 }

@@ -92,6 +92,8 @@ export async function loadLiveClinicData(): Promise<LiveClinicData> {
           name: d.name,
           specialty: d.specialty,
           qualifications: d.qualifications || '',
+          gender: d.gender === 'female' ? 'female' : 'male',
+          imageUrl: d.image_url,
           sessions: Array.from(sessionMap.values()),
         };
       });

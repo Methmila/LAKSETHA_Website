@@ -1,19 +1,84 @@
-import { CalendarClock, GraduationCap, MapPin } from "lucide-react";
+import { useState } from "react";
+import { Calendar, GraduationCap, MapPin, RotateCcw } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { DAYS, type Center, type Day, type Doctor } from "@/data/clinicData";
 import { formatSession } from "@/lib/clinic";
 import { WhatsAppIcon } from "./icons";
-import { FilterSelect, Pill, SectionHeading } from "./SectionHeading";
+import { SectionHeading } from "./SectionHeading";
 
-function initials(name: string): string {
-  return name
-    .replace(/^Dr\.?\s*/i, "")
-    .split(/\s+/)
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+function MaleDoctorAvatar() {
+  return (
+    <div
+      aria-label="Male Doctor"
+      className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 border border-teal-200/80"
+    >
+      <svg viewBox="0 0 64 64" className="size-10" fill="none" aria-hidden="true">
+        <circle cx="32" cy="22" r="11" fill="currentColor" opacity="0.9" />
+        <path
+          d="M22 18c1-5 5-8 10-8s9 3 10 8c-2-2-6-3-10-3s-8 1-10 3Z"
+          fill="currentColor"
+        />
+        <path
+          d="M14 54c0-9.941 8.059-17 18-17s18 7.059 18 17"
+          fill="currentColor"
+          opacity="0.85"
+        />
+        <path
+          d="M26 38l6 8 6-8"
+          stroke="#ffffff"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
+function FemaleDoctorAvatar() {
+  return (
+    <div
+      aria-label="Female Doctor"
+      className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-teal-700 border border-teal-200/80"
+    >
+      <svg viewBox="0 0 64 64" className="size-10" fill="none" aria-hidden="true">
+        <path
+          d="M19 29c0-9 5.5-17 13-17s13 8 13 17c0 4-1 7-2 9H21c-1-2-2-5-2-9Z"
+          fill="currentColor"
+          opacity="0.7"
+        />
+        <circle cx="32" cy="23" r="10" fill="currentColor" />
+        <path
+          d="M14 54c0-9.941 8.059-17 18-17s18 7.059 18 17"
+          fill="currentColor"
+          opacity="0.85"
+        />
+        <path
+          d="M27 38.5c2.5 3 7.5 3 10 0"
+          stroke="#ffffff"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
+function DoctorAvatar({ doctor }: { doctor: Doctor }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (doctor.imageUrl && !imgFailed) {
+    return (
+      <img
+        src={doctor.imageUrl}
+        alt={doctor.name}
+        onError={() => setImgFailed(true)}
+        className="size-14 shrink-0 rounded-2xl border border-border object-cover shadow-xs"
+      />
+    );
+  }
+
+  return doctor.gender === "female" ? <FemaleDoctorAvatar /> : <MaleDoctorAvatar />;
 }
 
 export function Doctors({
@@ -26,8 +91,8 @@ export function Doctors({
   onCenterChange,
   onSpecialtyChange,
   onDayChange,
-  onBook,
   onClear,
+  onBook,
 }: {
   doctors: Doctor[];
   channelingCenters: Center[];
@@ -35,31 +100,30 @@ export function Doctors({
   centerId: string | undefined;
   specialty: string | undefined;
   day: Day | undefined;
-  onCenterChange: (centerId: string | undefined) => void;
+  onCenterChange: (center: string | undefined) => void;
   onSpecialtyChange: (specialty: string | undefined) => void;
   onDayChange: (day: Day | undefined) => void;
-  onBook: (doctor: Doctor) => void;
   onClear: () => void;
+  onBook: (doctor: Doctor) => void;
 }) {
-  const centerLabel = (id: string) => {
-    const center = channelingCenters.find((c) => c.id === id);
-    return center ? `${center.name}, ${center.city}` : id;
-  };
+  const hasFilters = Boolean(centerId || specialty || day);
 
   return (
-    <section id="doctors" className="bg-background py-16 sm:py-24">
+    <section id="doctors" className="border-b border-border/60 bg-background py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionHeading eyebrow="Doctor channeling" title="Visiting Doctors & Channeling Timetables">
-          Find a specialist by center, specialty or day, then reserve your number on WhatsApp.
+        <SectionHeading eyebrow="Specialist Channeling" title="Visiting Doctors & Timetables">
+          Filter by branch, medical specialty, or day of the week to check session hours and book
+          your appointment via WhatsApp.
         </SectionHeading>
 
-        <div className="mt-8 rounded-2xl border border-border bg-secondary p-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FilterSelect
-              id="doctor-center"
-              label="Channeling Center"
+        {/* Filter Controls */}
+        <div className="mt-8 rounded-3xl border border-border bg-secondary/50 p-4 sm:p-6">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <select
+              aria-label="Filter by channeling center"
               value={centerId ?? ""}
-              onChange={(v) => onCenterChange(v || undefined)}
+              onChange={(e) => onCenterChange(e.target.value || undefined)}
+              className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">All channeling centers</option>
               {channelingCenters.map((c) => (
@@ -67,128 +131,168 @@ export function Doctors({
                   {c.name} — {c.city}
                 </option>
               ))}
-            </FilterSelect>
-            <FilterSelect
-              id="doctor-specialty"
-              label="Medical Specialty"
+            </select>
+
+            <select
+              aria-label="Filter by specialty"
               value={specialty ?? ""}
-              onChange={(v) => onSpecialtyChange(v || undefined)}
+              onChange={(e) => onSpecialtyChange(e.target.value || undefined)}
+              className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">All specialties</option>
-              {specialties.map((s) => (
-                <option key={s} value={s}>
-                  {s}
+              {specialties.map((spec) => (
+                <option key={spec} value={spec}>
+                  {spec}
                 </option>
               ))}
-            </FilterSelect>
+            </select>
           </div>
-          <div className="mt-4 min-w-0">
-            <p className="mb-1.5 text-sm font-medium text-foreground" id="doctor-day-label">
-              Day of the Week
-            </p>
-            <div
-              role="group"
-              aria-labelledby="doctor-day-label"
-              className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
-            >
-              <Pill active={!day} onClick={() => onDayChange(undefined)}>
-                All Days
-              </Pill>
-              {DAYS.map((d) => (
-                <Pill key={d.id} active={day === d.id} onClick={() => onDayChange(d.id)}>
-                  {d.label}
-                </Pill>
-              ))}
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="mb-2 block text-xs font-semibold text-muted-foreground">
+                Day of the Week
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onDayChange(undefined)}
+                  className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    !day
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "border border-border bg-background text-foreground hover:bg-secondary"
+                  }`}
+                >
+                  All Days
+                </button>
+                {DAYS.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => onDayChange(day === d.id ? undefined : d.id)}
+                    className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      day === d.id
+                        ? "bg-primary text-primary-foreground shadow-2xs"
+                        : "border border-border bg-background text-foreground hover:bg-secondary"
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={onClear}
+                className="inline-flex cursor-pointer items-center gap-1.5 self-end rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw className="size-3.5" />
+                Reset Filters
+              </button>
+            )}
           </div>
         </div>
 
-        <p className="mt-6 text-sm text-muted-foreground" aria-live="polite">
-          {doctors.length === 1 ? "1 doctor found" : `${doctors.length} doctors found`}
+        {/* Result Count */}
+        <p className="mt-6 text-sm font-medium text-muted-foreground">
+          {doctors.length} {doctors.length === 1 ? "doctor" : "doctors"} found
         </p>
 
-        {doctors.length === 0 ? (
-          <div className="mt-4 rounded-2xl border border-dashed border-border p-10 text-center">
-            <p className="text-base font-medium text-foreground">
-              No doctors are scheduled for this selection.
-            </p>
-            <Button variant="soft" className="mt-4" onClick={onClear}>
-              Show all doctors
-            </Button>
+        {/* Doctor Cards Grid */}
+        {doctors.length > 0 ? (
+          <div className="mt-4 grid gap-6 md:grid-cols-2">
+            {doctors.map((doctor) => {
+              const relevantSessions = centerId
+                ? doctor.sessions.filter((s) => s.centerId === centerId)
+                : doctor.sessions;
+
+              return (
+                <article
+                  key={doctor.id}
+                  className="flex flex-col justify-between rounded-3xl border border-border bg-card p-6 shadow-soft transition-all hover:border-primary/30 hover:shadow-card"
+                >
+                  <div>
+                    <div className="flex items-center gap-4">
+                      <DoctorAvatar doctor={doctor} />
+                      <div className="min-w-0">
+                        <h3 className="truncate text-lg font-bold text-foreground">
+                          {doctor.name}
+                        </h3>
+                        <span className="mt-1 inline-block rounded-full bg-primary/10 px-3 py-0.5 text-xs font-semibold text-primary">
+                          {doctor.specialty}
+                        </span>
+                      </div>
+                    </div>
+
+                    {doctor.qualifications && (
+                      <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+                        <GraduationCap className="size-4 shrink-0 text-primary" />
+                        <span>{doctor.qualifications}</span>
+                      </div>
+                    )}
+
+                    <hr className="my-4 border-border/70" />
+
+                    {/* Channeling Sessions */}
+                    <div className="space-y-2.5">
+                      {relevantSessions.length > 0 ? (
+                        relevantSessions.map((session, idx) => {
+                          const center = channelingCenters.find((c) => c.id === session.centerId);
+                          return (
+                            <div
+                              key={`${session.centerId}-${idx}`}
+                              className="rounded-2xl bg-secondary/70 p-3.5 text-sm"
+                            >
+                              <div className="flex items-start gap-2 font-semibold text-foreground">
+                                <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                                <span>
+                                  {center
+                                    ? `${center.name}, ${center.city}`
+                                    : "Channeling Center"}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 flex items-start gap-2 text-xs text-muted-foreground">
+                                <Calendar className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                                <span>{formatSession(session)}</span>
+                              </div>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div className="rounded-2xl bg-secondary/50 p-3 text-xs text-muted-foreground">
+                          Schedule to be announced. Inquire via WhatsApp for next session.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onBook(doctor)}
+                    className="mt-5 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800"
+                  >
+                    <WhatsAppIcon className="size-4" />
+                    Book via WhatsApp
+                  </button>
+                </article>
+              );
+            })}
           </div>
         ) : (
-          <ul className="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {doctors.map((doctor) => (
-              <li
-                key={doctor.id}
-                className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card"
-              >
-                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
-                  <span
-                    className="grid size-14 place-items-center rounded-2xl bg-brand-gradient font-display text-lg font-semibold text-primary-foreground"
-                    aria-hidden="true"
-                  >
-                    {initials(doctor.name)}
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="text-lg font-semibold leading-snug text-foreground">
-                      {doctor.name}
-                    </h3>
-                    <p className="mt-1 inline-block rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground">
-                      {doctor.specialty}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="mt-4 flex items-start gap-2 text-sm text-muted-foreground">
-                  <GraduationCap className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span className="min-w-0">{doctor.qualifications}</span>
-                </p>
-
-                <ul className="mt-4 grid gap-3 border-t border-border pt-4">
-                  {doctor.sessions.map((session) => {
-                    const highlighted =
-                      (!!centerId || !!day) &&
-                      (!centerId || session.centerId === centerId) &&
-                      (!day || session.days.includes(day));
-                    return (
-                      <li
-                        key={`${session.centerId}-${session.time}-${session.days.join("-")}`}
-                        className={
-                          "rounded-xl p-3 text-sm " +
-                          (highlighted ? "bg-accent" : "bg-secondary")
-                        }
-                      >
-                        <p className="flex items-start gap-2 font-medium text-foreground">
-                          <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                          <span className="min-w-0">{centerLabel(session.centerId)}</span>
-                        </p>
-                        <p className="mt-1.5 flex items-start gap-2 text-muted-foreground">
-                          <CalendarClock
-                            className="mt-0.5 size-4 shrink-0 text-primary"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0">{formatSession(session)}</span>
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                <div className="mt-auto pt-6">
-                  <Button
-                    variant="whatsapp"
-                    className="h-11 w-full"
-                    aria-label={`Book ${doctor.name} via WhatsApp`}
-                    onClick={() => onBook(doctor)}
-                  >
-                    <WhatsAppIcon />
-                    Book via WhatsApp
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-4 rounded-3xl border border-border bg-card p-10 text-center">
+            <p className="text-sm text-muted-foreground">
+              No doctors match the selected center, specialty, or day.
+            </p>
+            <button
+              type="button"
+              onClick={onClear}
+              className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary/10 px-4 py-2 text-xs font-semibold text-primary hover:bg-primary/15"
+            >
+              Show all doctors
+            </button>
+          </div>
         )}
       </div>
     </section>

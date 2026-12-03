@@ -12,6 +12,7 @@ export const supabase = createClient(supabaseUrl || '', supabaseAnonKey || '');
 export type CenterType = 'channeling' | 'collection' | 'both';
 export type BookingType = 'channeling' | 'test';
 export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
+export type DoctorGender = 'male' | 'female';
 
 export interface Center {
   id: string;
@@ -43,8 +44,10 @@ export interface Doctor {
   name: string;
   specialty: string;
   qualifications: string | null;
-  bio: string | null;
+  gender: DoctorGender;
+  image_url: string | null;
   is_active: boolean;
+  created_at: string;
   doctor_schedules?: DoctorSchedule[];
 }
 
@@ -86,6 +89,7 @@ export interface NewsPost {
   content: string | null;
   image_url: string | null;
   is_featured_photo: boolean;
+  is_pinned: boolean;
   is_published: boolean;
   created_at: string;
 }

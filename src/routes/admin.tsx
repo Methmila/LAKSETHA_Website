@@ -18,7 +18,9 @@ import {
   saveSchedule,
   signInStaff,
   signOutStaff,
+  updateBooking,
   updateBookingStatus,
+  uploadDoctorImage,
   uploadNewsImage,
 } from '../lib/backendApi';
 import {
@@ -29,6 +31,8 @@ import {
   type CenterType,
   type DiagnosticTest,
   type Doctor,
+  type DoctorGender,
+  type DoctorSchedule,
   type NewsPost,
 } from '../lib/supabase';
 
@@ -37,6 +41,49 @@ export const Route = createFileRoute('/admin')({
 });
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+const EMPTY_CENTER = {
+  name: '',
+  type: 'both' as CenterType,
+  city: '',
+  address: '',
+  phone: '',
+  whatsapp: '',
+  open_hours: '7:00 AM – 8:00 PM',
+  maps_url: '',
+};
+
+const EMPTY_DOCTOR = {
+  name: '',
+  specialty: '',
+  qualifications: '',
+  gender: 'male' as DoctorGender,
+  image_url: '',
+};
+
+const EMPTY_SCHEDULE = {
+  doctor_id: '',
+  center_id: '',
+  day_of_week: 'Monday',
+  start_time: '04:00 PM',
+  end_time: '06:30 PM',
+};
+
+const EMPTY_TEST = {
+  name: '',
+  category: 'Routine Blood Tests',
+  preparation: '',
+  price_lkr: '',
+};
+
+const EMPTY_POST = {
+  title: '',
+  category: 'Company News',
+  summary: '',
+  content: '',
+  image_url: '',
+  is_pinned: false,
+};
 
 function AdminDashboardPage() {
   const [authenticated, setAuthenticated] = useState(false);
@@ -54,43 +101,30 @@ function AdminDashboardPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [uploadingDocImg, setUploadingDocImg] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const [newCenter, setNewCenter] = useState({
-    name: '',
-    type: 'both' as CenterType,
-    city: '',
-    address: '',
-    phone: '',
-    whatsapp: '',
-    open_hours: '7:00 AM – 8:00 PM',
-    maps_url: '',
-  });
-  const [newDoctor, setNewDoctor] = useState({
-    name: '',
-    specialty: '',
-    qualifications: '',
-  });
-  const [newSchedule, setNewSchedule] = useState({
-    doctor_id: '',
-    center_id: '',
-    day_of_week: 'Monday',
-    start_time: '04:00 PM',
-    end_time: '06:30 PM',
-  });
-  const [newTest, setNewTest] = useState({
-    name: '',
-    category: 'Routine Blood Tests',
-    preparation: '',
-    price_lkr: '',
-  });
-  const [newPost, setNewPost] = useState({
-    title: '',
-    category: 'Company News',
-    summary: '',
-    content: '',
-    image_url: '',
-  });
+  // Edit IDs (null = creating new, string = editing existing record)
+  const [editingCenterId, setEditingCenterId] = useState<string | null>(null);
+  const [editingDoctorId, setEditingDoctorId] = useState<string | null>(null);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
+  const [editingTestId, setEditingTestId] = useState<string | null>(null);
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editingBooking, setEditingBooking] = useState<{
+    id: string;
+    reference_code: string;
+    patient_name: string;
+    patient_phone: string;
+    preferred_date: string;
+    notes: string;
+    status: BookingStatus;
+  } | null>(null);
+
+  const [centerForm, setCenterForm] = useState(EMPTY_CENTER);
+  const [doctorForm, setDoctorForm] = useState(EMPTY_DOCTOR);
+  const [scheduleForm, setScheduleForm] = useState(EMPTY_SCHEDULE);
+  const [testForm, setTestForm] = useState(EMPTY_TEST);
+  const [postForm, setPostForm] = useState(EMPTY_POST);
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -155,6 +189,10 @@ function AdminDashboardPage() {
     } catch (err: any) {
       setAuthError(err.message || 'Login failed');
     }
+  }
+
+  function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   if (checkingAuth) {
@@ -230,7 +268,7 @@ function AdminDashboardPage() {
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
         <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-          {(['doctors', 'centers', 'tests', 'bookings', 'news'] as const).map((t) => (
+          {(['doctors', 'centers', 'tests', 'news', 'bookings'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -267,69 +305,191 @@ function AdminDashboardPage() {
         {tab === 'doctors' && (
           <div className="space-y-6">
             <div className="grid md:grid-cols-2 gap-6">
+              {/* Add / Edit Doctor Form */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   runAction(async () => {
                     await saveDoctor({
-                      name: newDoctor.name.trim(),
-                      specialty: newDoctor.specialty.trim(),
-                      qualifications: newDoctor.qualifications.trim() || null,
+                      ...(editingDoctorId ? { id: editingDoctorId } : {}),
+                      name: doctorForm.name.trim(),
+                      specialty: doctorForm.specialty.trim(),
+                      qualifications: doctorForm.qualifications.trim() || null,
+                      gender: doctorForm.gender,
+                      image_url: doctorForm.image_url.trim() || null,
                     });
-                    setNewDoctor({ name: '', specialty: '', qualifications: '' });
-                  }, 'Doctor added successfully!');
+                    setDoctorForm(EMPTY_DOCTOR);
+                    setEditingDoctorId(null);
+                  }, editingDoctorId ? 'Doctor details updated!' : 'Doctor added successfully!');
                 }}
-                className="bg-white p-5 rounded-xl border border-slate-200 space-y-3"
+                className={`bg-white p-5 rounded-xl border space-y-3 ${
+                  editingDoctorId ? 'border-amber-400 ring-2 ring-amber-100' : 'border-slate-200'
+                }`}
               >
-                <h2 className="font-semibold text-slate-900">1. Add Visiting Doctor</h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="font-semibold text-slate-900">
+                    {editingDoctorId ? 'Edit Visiting Doctor' : '1. Add Visiting Doctor'}
+                  </h2>
+                  {editingDoctorId && (
+                    <span className="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                      Editing Mode
+                    </span>
+                  )}
+                </div>
+
                 <input
                   required
                   placeholder="Doctor Name (e.g., Dr. Nimal Perera)"
-                  value={newDoctor.name}
-                  onChange={(e) => setNewDoctor({ ...newDoctor, name: e.target.value })}
+                  value={doctorForm.name}
+                  onChange={(e) => setDoctorForm({ ...doctorForm, name: e.target.value })}
                   className="w-full border rounded-lg px-3 py-2 text-sm"
                 />
-                <input
-                  required
-                  placeholder="Specialty (e.g., Cardiologist)"
-                  value={newDoctor.specialty}
-                  onChange={(e) => setNewDoctor({ ...newDoctor, specialty: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    required
+                    placeholder="Specialty (e.g., Cardiologist)"
+                    value={doctorForm.specialty}
+                    onChange={(e) => setDoctorForm({ ...doctorForm, specialty: e.target.value })}
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                  <select
+                    value={doctorForm.gender}
+                    onChange={(e) =>
+                      setDoctorForm({ ...doctorForm, gender: e.target.value as DoctorGender })
+                    }
+                    className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="male">Male Doctor</option>
+                    <option value="female">Female Doctor</option>
+                  </select>
+                </div>
                 <input
                   placeholder="Qualifications (e.g., MBBS, MD)"
-                  value={newDoctor.qualifications}
-                  onChange={(e) => setNewDoctor({ ...newDoctor, qualifications: e.target.value })}
+                  value={doctorForm.qualifications}
+                  onChange={(e) => setDoctorForm({ ...doctorForm, qualifications: e.target.value })}
                   className="w-full border rounded-lg px-3 py-2 text-sm"
                 />
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
-                >
-                  {saving ? 'Saving...' : 'Save Doctor'}
-                </button>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-600">
+                    Doctor Profile Photo (Optional — uses Male/Female icon if empty)
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingDocImg}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setUploadingDocImg(true);
+                        try {
+                          const url = await uploadDoctorImage(file);
+                          setDoctorForm((prev) => ({ ...prev, image_url: url }));
+                          setFeedback({ type: 'success', text: 'Doctor photo uploaded!' });
+                        } catch (err: any) {
+                          setFeedback({
+                            type: 'error',
+                            text: err.message || 'Doctor photo upload failed',
+                          });
+                        } finally {
+                          setUploadingDocImg(false);
+                        }
+                      }}
+                      className="text-xs text-slate-600"
+                    />
+                    {doctorForm.image_url && (
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={doctorForm.image_url}
+                          alt="Preview"
+                          className="size-10 rounded-xl object-cover border"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setDoctorForm({ ...doctorForm, image_url: '' })}
+                          className="text-xs text-red-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={saving || uploadingDocImg}
+                    className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                  >
+                    {uploadingDocImg
+                      ? 'Uploading Photo...'
+                      : saving
+                        ? 'Saving...'
+                        : editingDoctorId
+                          ? 'Update Doctor'
+                          : 'Save Doctor'}
+                  </button>
+                  {editingDoctorId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingDoctorId(null);
+                        setDoctorForm(EMPTY_DOCTOR);
+                      }}
+                      className="px-3 py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
               </form>
 
+              {/* Add / Edit Channeling Timetable Form */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!newSchedule.doctor_id || !newSchedule.center_id) {
-                    setFeedback({ type: 'error', text: 'Please select both a Doctor and a Center first.' });
+                  if (!scheduleForm.doctor_id || !scheduleForm.center_id) {
+                    setFeedback({
+                      type: 'error',
+                      text: 'Please select both a Doctor and a Center first.',
+                    });
                     return;
                   }
                   runAction(async () => {
-                    await saveSchedule(newSchedule);
-                  }, 'Channeling time slot added!');
+                    await saveSchedule({
+                      ...(editingScheduleId ? { id: editingScheduleId } : {}),
+                      ...scheduleForm,
+                    });
+                    setEditingScheduleId(null);
+                    setScheduleForm((prev) => ({
+                      ...EMPTY_SCHEDULE,
+                      doctor_id: prev.doctor_id,
+                      center_id: prev.center_id,
+                    }));
+                  }, editingScheduleId ? 'Time slot updated!' : 'Channeling time slot added!');
                 }}
-                className="bg-white p-5 rounded-xl border border-slate-200 space-y-3"
+                className={`bg-white p-5 rounded-xl border space-y-3 ${
+                  editingScheduleId ? 'border-amber-400 ring-2 ring-amber-100' : 'border-slate-200'
+                }`}
               >
-                <h2 className="font-semibold text-slate-900">2. Assign Channeling Timetable</h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="font-semibold text-slate-900">
+                    {editingScheduleId ? 'Edit Channeling Time Slot' : '2. Assign Channeling Timetable'}
+                  </h2>
+                  {editingScheduleId && (
+                    <span className="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                      Editing Slot
+                    </span>
+                  )}
+                </div>
+
                 <select
                   required
-                  value={newSchedule.doctor_id}
-                  onChange={(e) => setNewSchedule({ ...newSchedule, doctor_id: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                  value={scheduleForm.doctor_id}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, doctor_id: e.target.value })}
+                  className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
                 >
                   <option value="">Select Doctor</option>
                   {doctors.map((d) => (
@@ -340,9 +500,9 @@ function AdminDashboardPage() {
                 </select>
                 <select
                   required
-                  value={newSchedule.center_id}
-                  onChange={(e) => setNewSchedule({ ...newSchedule, center_id: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                  value={scheduleForm.center_id}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, center_id: e.target.value })}
+                  className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
                 >
                   <option value="">Select Channeling Center (Add a center first if empty)</option>
                   {centers.map((c) => (
@@ -353,9 +513,11 @@ function AdminDashboardPage() {
                 </select>
                 <div className="grid grid-cols-3 gap-2">
                   <select
-                    value={newSchedule.day_of_week}
-                    onChange={(e) => setNewSchedule({ ...newSchedule, day_of_week: e.target.value })}
-                    className="border rounded-lg px-2 py-2 text-sm"
+                    value={scheduleForm.day_of_week}
+                    onChange={(e) =>
+                      setScheduleForm({ ...scheduleForm, day_of_week: e.target.value })
+                    }
+                    className="border rounded-lg px-2 py-2 text-sm bg-white"
                   >
                     {DAYS.map((day) => (
                       <option key={day} value={day}>
@@ -366,46 +528,94 @@ function AdminDashboardPage() {
                   <input
                     required
                     placeholder="Start (4:00 PM)"
-                    value={newSchedule.start_time}
-                    onChange={(e) => setNewSchedule({ ...newSchedule, start_time: e.target.value })}
+                    value={scheduleForm.start_time}
+                    onChange={(e) =>
+                      setScheduleForm({ ...scheduleForm, start_time: e.target.value })
+                    }
                     className="border rounded-lg px-2 py-2 text-sm"
                   />
                   <input
                     required
                     placeholder="End (6:30 PM)"
-                    value={newSchedule.end_time}
-                    onChange={(e) => setNewSchedule({ ...newSchedule, end_time: e.target.value })}
+                    value={scheduleForm.end_time}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, end_time: e.target.value })}
                     className="border rounded-lg px-2 py-2 text-sm"
                   />
                 </div>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
-                >
-                  {saving ? 'Adding...' : 'Add Time Slot'}
-                </button>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                  >
+                    {saving
+                      ? 'Saving...'
+                      : editingScheduleId
+                        ? 'Update Time Slot'
+                        : 'Add Time Slot'}
+                  </button>
+                  {editingScheduleId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingScheduleId(null);
+                        setScheduleForm(EMPTY_SCHEDULE);
+                      }}
+                      className="px-3 py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
               </form>
             </div>
 
+            {/* Doctors List */}
             <div className="bg-white rounded-xl border border-slate-200 divide-y">
               {doctors.map((doc) => (
-                <div key={doc.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div
+                  key={doc.id}
+                  className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
                   <div>
-                    <div className="font-semibold text-slate-900">
-                      {doc.name}{' '}
-                      <span className="text-xs font-normal text-slate-500">{doc.qualifications}</span>
+                    <div className="font-semibold text-slate-900 flex items-center gap-2">
+                      <span>{doc.name}</span>
+                      <span className="text-xs font-normal text-slate-500">
+                        {doc.qualifications}
+                      </span>
+                      <span className="text-[11px] uppercase bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
+                        {doc.gender || 'male'}
+                      </span>
                     </div>
                     <div className="text-sm text-teal-700">{doc.specialty}</div>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {doc.doctor_schedules?.map((s) => (
+                      {doc.doctor_schedules?.map((s: DoctorSchedule) => (
                         <span
                           key={s.id}
                           className="inline-flex items-center gap-2 text-xs bg-slate-100 px-2.5 py-1 rounded-full"
                         >
-                          {s.center?.name}: {s.day_of_week} ({s.start_time} – {s.end_time})
                           <button
                             type="button"
+                            title="Click to edit this time slot"
+                            onClick={() => {
+                              setEditingScheduleId(s.id);
+                              setScheduleForm({
+                                doctor_id: doc.id,
+                                center_id: s.center_id,
+                                day_of_week: s.day_of_week,
+                                start_time: s.start_time,
+                                end_time: s.end_time,
+                              });
+                              scrollToTop();
+                            }}
+                            className="hover:text-teal-700 hover:underline text-left"
+                          >
+                            {s.center?.name}: {s.day_of_week} ({s.start_time} – {s.end_time}) ✎
+                          </button>
+                          <button
+                            type="button"
+                            title="Delete time slot"
                             onClick={() => runAction(() => deleteSchedule(s.id), 'Time slot removed.')}
                             className="text-red-600 font-bold"
                           >
@@ -415,13 +625,32 @@ function AdminDashboardPage() {
                       ))}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => runAction(() => deleteDoctor(doc.id), 'Doctor deleted.')}
-                    className="text-xs text-red-600 hover:underline self-start"
-                  >
-                    Delete Doctor
-                  </button>
+                  <div className="flex items-center gap-3 self-start shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingDoctorId(doc.id);
+                        setDoctorForm({
+                          name: doc.name,
+                          specialty: doc.specialty,
+                          qualifications: doc.qualifications || '',
+                          gender: doc.gender === 'female' ? 'female' : 'male',
+                          image_url: doc.image_url || '',
+                        });
+                        scrollToTop();
+                      }}
+                      className="text-xs font-medium text-teal-700 hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runAction(() => deleteDoctor(doc.id), 'Doctor deleted.')}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      Delete Doctor
+                    </button>
+                  </div>
                 </div>
               ))}
               {doctors.length === 0 && (
@@ -439,107 +668,153 @@ function AdminDashboardPage() {
                 e.preventDefault();
                 runAction(async () => {
                   await saveCenter({
-                    ...newCenter,
-                    maps_url: newCenter.maps_url.trim() || null,
+                    ...(editingCenterId ? { id: editingCenterId } : {}),
+                    ...centerForm,
+                    maps_url: centerForm.maps_url.trim() || null,
                   });
-                  setNewCenter({
-                    name: '',
-                    type: 'both',
-                    city: '',
-                    address: '',
-                    phone: '',
-                    whatsapp: '',
-                    open_hours: '7:00 AM – 8:00 PM',
-                    maps_url: '',
-                  });
-                }, 'Center added successfully!');
+                  setCenterForm(EMPTY_CENTER);
+                  setEditingCenterId(null);
+                }, editingCenterId ? 'Center updated successfully!' : 'Center added successfully!');
               }}
-              className="bg-white p-5 rounded-xl border border-slate-200 grid md:grid-cols-3 gap-3"
+              className={`bg-white p-5 rounded-xl border space-y-3 ${
+                editingCenterId ? 'border-amber-400 ring-2 ring-amber-100' : 'border-slate-200'
+              }`}
             >
-              <input
-                required
-                placeholder="Center Name"
-                value={newCenter.name}
-                onChange={(e) => setNewCenter({ ...newCenter, name: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <select
-                value={newCenter.type}
-                onChange={(e) => setNewCenter({ ...newCenter, type: e.target.value as CenterType })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              >
-                <option value="both">Channeling & Lab</option>
-                <option value="channeling">Channeling Center</option>
-                <option value="collection">Blood Collection Point</option>
-              </select>
-              <input
-                required
-                placeholder="City"
-                value={newCenter.city}
-                onChange={(e) => setNewCenter({ ...newCenter, city: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                required
-                placeholder="Full Address"
-                value={newCenter.address}
-                onChange={(e) => setNewCenter({ ...newCenter, address: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                required
-                placeholder="Hotline (037222XXXX)"
-                value={newCenter.phone}
-                onChange={(e) => setNewCenter({ ...newCenter, phone: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                required
-                placeholder="WhatsApp (9477XXXXXXX)"
-                value={newCenter.whatsapp}
-                onChange={(e) => setNewCenter({ ...newCenter, whatsapp: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                required
-                placeholder="Open Hours"
-                value={newCenter.open_hours}
-                onChange={(e) => setNewCenter({ ...newCenter, open_hours: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                placeholder="Google Maps URL (Optional)"
-                value={newCenter.maps_url}
-                onChange={(e) => setNewCenter({ ...newCenter, maps_url: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={saving}
-                className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
-              >
-                {saving ? 'Adding...' : 'Add Center'}
-              </button>
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-slate-900">
+                  {editingCenterId ? 'Edit Center Details' : 'Add New Center / Collection Point'}
+                </h2>
+                {editingCenterId && (
+                  <span className="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                    Editing Mode
+                  </span>
+                )}
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-3">
+                <input
+                  required
+                  placeholder="Center Name"
+                  value={centerForm.name}
+                  onChange={(e) => setCenterForm({ ...centerForm, name: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <select
+                  value={centerForm.type}
+                  onChange={(e) =>
+                    setCenterForm({ ...centerForm, type: e.target.value as CenterType })
+                  }
+                  className="border rounded-lg px-3 py-2 text-sm bg-white"
+                >
+                  <option value="both">Channeling & Lab</option>
+                  <option value="channeling">Channeling Center</option>
+                  <option value="collection">Blood Collection Point</option>
+                </select>
+                <input
+                  required
+                  placeholder="City"
+                  value={centerForm.city}
+                  onChange={(e) => setCenterForm({ ...centerForm, city: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  required
+                  placeholder="Full Address"
+                  value={centerForm.address}
+                  onChange={(e) => setCenterForm({ ...centerForm, address: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  required
+                  placeholder="Hotline (037222XXXX)"
+                  value={centerForm.phone}
+                  onChange={(e) => setCenterForm({ ...centerForm, phone: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  required
+                  placeholder="WhatsApp (9477XXXXXXX)"
+                  value={centerForm.whatsapp}
+                  onChange={(e) => setCenterForm({ ...centerForm, whatsapp: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  required
+                  placeholder="Open Hours"
+                  value={centerForm.open_hours}
+                  onChange={(e) => setCenterForm({ ...centerForm, open_hours: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="Google Maps URL (Optional)"
+                  value={centerForm.maps_url}
+                  onChange={(e) => setCenterForm({ ...centerForm, maps_url: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="flex-1 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                  >
+                    {saving ? 'Saving...' : editingCenterId ? 'Update Center' : 'Add Center'}
+                  </button>
+                  {editingCenterId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCenterId(null);
+                        setCenterForm(EMPTY_CENTER);
+                      }}
+                      className="px-3 py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
             </form>
 
             <div className="bg-white rounded-xl border border-slate-200 divide-y">
               {centers.map((c) => (
-                <div key={c.id} className="p-4 flex items-center justify-between">
+                <div key={c.id} className="p-4 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-semibold">
                       {c.name} <span className="text-xs text-teal-700 uppercase">({c.type})</span>
                     </div>
                     <div className="text-xs text-slate-500">
-                      {c.address} • {c.phone} • WhatsApp: {c.whatsapp}
+                      {c.address} ({c.city}) • {c.phone} • WhatsApp: {c.whatsapp} • {c.open_hours}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => runAction(() => deleteCenter(c.id), 'Center deleted.')}
-                    className="text-xs text-red-600 hover:underline"
-                  >
-                    Delete
-                  </button>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCenterId(c.id);
+                        setCenterForm({
+                          name: c.name,
+                          type: c.type,
+                          city: c.city,
+                          address: c.address,
+                          phone: c.phone,
+                          whatsapp: c.whatsapp,
+                          open_hours: c.open_hours,
+                          maps_url: c.maps_url || '',
+                        });
+                        scrollToTop();
+                      }}
+                      className="text-xs font-medium text-teal-700 hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runAction(() => deleteCenter(c.id), 'Center deleted.')}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
               {centers.length === 0 && (
@@ -557,128 +832,126 @@ function AdminDashboardPage() {
                 e.preventDefault();
                 runAction(async () => {
                   await saveDiagnosticTest({
-                    name: newTest.name.trim(),
-                    category: newTest.category.trim(),
-                    preparation: newTest.preparation.trim() || null,
-                    price_lkr: newTest.price_lkr ? Number(newTest.price_lkr) : null,
+                    ...(editingTestId ? { id: editingTestId } : {}),
+                    name: testForm.name.trim(),
+                    category: testForm.category.trim(),
+                    preparation: testForm.preparation.trim() || null,
+                    price_lkr: testForm.price_lkr ? Number(testForm.price_lkr) : null,
                   });
-                  setNewTest({ name: '', category: 'Routine Blood Tests', preparation: '', price_lkr: '' });
-                }, 'Diagnostic test added!');
+                  setTestForm(EMPTY_TEST);
+                  setEditingTestId(null);
+                }, editingTestId ? 'Diagnostic test updated!' : 'Diagnostic test added!');
               }}
-              className="bg-white p-5 rounded-xl border border-slate-200 grid md:grid-cols-4 gap-3"
+              className={`bg-white p-5 rounded-xl border space-y-3 ${
+                editingTestId ? 'border-amber-400 ring-2 ring-amber-100' : 'border-slate-200'
+              }`}
             >
-              <input
-                required
-                placeholder="Test Name (e.g., Full Blood Count)"
-                value={newTest.name}
-                onChange={(e) => setNewTest({ ...newTest, name: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                required
-                placeholder="Category"
-                value={newTest.category}
-                onChange={(e) => setNewTest({ ...newTest, category: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <input
-                placeholder="Preparation (e.g., 10h Fasting)"
-                value={newTest.preparation}
-                onChange={(e) => setNewTest({ ...newTest, preparation: e.target.value })}
-                className="border rounded-lg px-3 py-2 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={saving}
-                className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
-              >
-                {saving ? 'Adding...' : 'Add Test'}
-              </button>
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-slate-900">
+                  {editingTestId ? 'Edit Diagnostic Test' : 'Add Diagnostic Test'}
+                </h2>
+                {editingTestId && (
+                  <span className="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                    Editing Mode
+                  </span>
+                )}
+              </div>
+
+              <div className="grid md:grid-cols-5 gap-3">
+                <input
+                  required
+                  placeholder="Test Name (e.g., Full Blood Count)"
+                  value={testForm.name}
+                  onChange={(e) => setTestForm({ ...testForm, name: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  required
+                  placeholder="Category"
+                  value={testForm.category}
+                  onChange={(e) => setTestForm({ ...testForm, category: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="Preparation (e.g., 10h Fasting)"
+                  value={testForm.preparation}
+                  onChange={(e) => setTestForm({ ...testForm, preparation: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Price LKR (Optional)"
+                  value={testForm.price_lkr}
+                  onChange={(e) => setTestForm({ ...testForm, price_lkr: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="flex-1 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                  >
+                    {saving ? 'Saving...' : editingTestId ? 'Update Test' : 'Add Test'}
+                  </button>
+                  {editingTestId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingTestId(null);
+                        setTestForm(EMPTY_TEST);
+                      }}
+                      className="px-3 py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
             </form>
 
             <div className="bg-white rounded-xl border border-slate-200 divide-y">
               {tests.map((t) => (
-                <div key={t.id} className="p-4 flex items-center justify-between">
+                <div key={t.id} className="p-4 flex items-center justify-between gap-4">
                   <div>
                     <div className="font-semibold">{t.name}</div>
                     <div className="text-xs text-slate-500">
-                      {t.category} {t.preparation ? `• ${t.preparation}` : ''}
+                      {t.category}
+                      {t.preparation ? ` • ${t.preparation}` : ''}
+                      {t.price_lkr ? ` • LKR ${Number(t.price_lkr).toLocaleString()}` : ''}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => runAction(() => deleteDiagnosticTest(t.id), 'Test deleted.')}
-                    className="text-xs text-red-600 hover:underline"
-                  >
-                    Delete
-                  </button>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingTestId(t.id);
+                        setTestForm({
+                          name: t.name,
+                          category: t.category,
+                          preparation: t.preparation || '',
+                          price_lkr: t.price_lkr != null ? String(t.price_lkr) : '',
+                        });
+                        scrollToTop();
+                      }}
+                      className="text-xs font-medium text-teal-700 hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runAction(() => deleteDiagnosticTest(t.id), 'Test deleted.')}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
               {tests.length === 0 && (
                 <div className="p-6 text-center text-sm text-slate-400">No tests added yet.</div>
               )}
             </div>
-          </div>
-        )}
-
-        {/* BOOKINGS TAB */}
-        {tab === 'bookings' && (
-          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-slate-600 border-b">
-                <tr>
-                  <th className="p-3">Ref ID</th>
-                  <th className="p-3">Patient</th>
-                  <th className="p-3">Type</th>
-                  <th className="p-3">Details</th>
-                  <th className="p-3">Date</th>
-                  <th className="p-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {bookings.map((b) => (
-                  <tr key={b.id}>
-                    <td className="p-3 font-mono font-semibold text-teal-700">{b.reference_code}</td>
-                    <td className="p-3">
-                      <div className="font-medium">{b.patient_name}</div>
-                      <div className="text-xs text-slate-500">{b.patient_phone || '—'}</div>
-                    </td>
-                    <td className="p-3 capitalize">{b.booking_type}</td>
-                    <td className="p-3">
-                      {b.is_home_visit ? 'Home Visit' : b.center?.name || '—'}
-                      <div className="text-xs text-slate-500">
-                        {b.doctor ? `${b.doctor.name} (${b.doctor.specialty})` : b.test?.name || ''}
-                      </div>
-                    </td>
-                    <td className="p-3">{b.preferred_date}</td>
-                    <td className="p-3">
-                      <select
-                        value={b.status}
-                        onChange={(e) =>
-                          runAction(
-                            () => updateBookingStatus(b.id, e.target.value as BookingStatus),
-                            'Booking status updated.'
-                          )
-                        }
-                        className="border rounded px-2 py-1 text-xs"
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="completed">Completed</option>
-                        <option value="cancelled">Cancelled</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-                {bookings.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="p-6 text-center text-slate-400">
-                      No patient bookings yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
           </div>
         )}
 
@@ -690,32 +963,47 @@ function AdminDashboardPage() {
                 e.preventDefault();
                 runAction(async () => {
                   await saveNewsPost({
-                    title: newPost.title.trim(),
-                    category: newPost.category,
-                    summary: newPost.summary.trim(),
-                    content: newPost.content.trim() || null,
-                    image_url: newPost.image_url.trim() || null,
+                    ...(editingPostId ? { id: editingPostId } : {}),
+                    title: postForm.title.trim(),
+                    category: postForm.category,
+                    summary: postForm.summary.trim(),
+                    content: postForm.content.trim() || null,
+                    image_url: postForm.image_url.trim() || null,
                     is_featured_photo: true,
+                    is_pinned: postForm.is_pinned,
                     is_published: true,
                   });
-                  setNewPost({ title: '', category: 'Company News', summary: '', content: '', image_url: '' });
-                }, 'News post & photo published!');
+                  setPostForm(EMPTY_POST);
+                  setEditingPostId(null);
+                }, editingPostId ? 'News post updated!' : 'News post & photo published!');
               }}
-              className="bg-white p-5 rounded-xl border border-slate-200 space-y-3"
+              className={`bg-white p-5 rounded-xl border space-y-3 ${
+                editingPostId ? 'border-amber-400 ring-2 ring-amber-100' : 'border-slate-200'
+              }`}
             >
-              <h2 className="font-semibold text-slate-900">Publish News Post or Company Photo</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-slate-900">
+                  {editingPostId ? 'Edit News Post or Photo' : 'Publish News Post or Company Photo'}
+                </h2>
+                {editingPostId && (
+                  <span className="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                    Editing Mode
+                  </span>
+                )}
+              </div>
+
               <div className="grid md:grid-cols-2 gap-3">
                 <input
                   required
                   placeholder="Post Headline (e.g., Free Diabetes Camp in Kurunegala)"
-                  value={newPost.title}
-                  onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
+                  value={postForm.title}
+                  onChange={(e) => setPostForm({ ...postForm, title: e.target.value })}
                   className="border rounded-lg px-3 py-2 text-sm"
                 />
                 <select
-                  value={newPost.category}
-                  onChange={(e) => setNewPost({ ...newPost, category: e.target.value })}
-                  className="border rounded-lg px-3 py-2 text-sm"
+                  value={postForm.category}
+                  onChange={(e) => setPostForm({ ...postForm, category: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm bg-white"
                 >
                   <option value="Company News">Company News</option>
                   <option value="Company Gallery">Company Gallery</option>
@@ -727,24 +1015,24 @@ function AdminDashboardPage() {
               <input
                 required
                 placeholder="Short Summary (shown on cards)"
-                value={newPost.summary}
-                onChange={(e) => setNewPost({ ...newPost, summary: e.target.value })}
+                value={postForm.summary}
+                onChange={(e) => setPostForm({ ...postForm, summary: e.target.value })}
                 className="w-full border rounded-lg px-3 py-2 text-sm"
               />
 
               <textarea
                 rows={3}
                 placeholder="Full article details (optional)"
-                value={newPost.content}
-                onChange={(e) => setNewPost({ ...newPost, content: e.target.value })}
+                value={postForm.content}
+                onChange={(e) => setPostForm({ ...postForm, content: e.target.value })}
                 className="w-full border rounded-lg px-3 py-2 text-sm"
               />
 
               <div className="grid md:grid-cols-2 gap-3 items-center">
                 <input
                   placeholder="Image URL (or upload a photo on the right)"
-                  value={newPost.image_url}
-                  onChange={(e) => setNewPost({ ...newPost, image_url: e.target.value })}
+                  value={postForm.image_url}
+                  onChange={(e) => setPostForm({ ...postForm, image_url: e.target.value })}
                   className="border rounded-lg px-3 py-2 text-sm"
                 />
                 <input
@@ -757,7 +1045,7 @@ function AdminDashboardPage() {
                     setUploadingImg(true);
                     try {
                       const url = await uploadNewsImage(file);
-                      setNewPost((prev) => ({ ...prev, image_url: url }));
+                      setPostForm((prev) => ({ ...prev, image_url: url }));
                       setFeedback({ type: 'success', text: 'Photo uploaded!' });
                     } catch (err: any) {
                       setFeedback({ type: 'error', text: err.message || 'Image upload failed' });
@@ -769,37 +1057,297 @@ function AdminDashboardPage() {
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={saving || uploadingImg}
-                className="bg-teal-600 text-white px-4 py-2 rounded-lg text-sm font-medium"
-              >
-                {uploadingImg ? 'Uploading Photo...' : saving ? 'Publishing...' : 'Publish Post'}
-              </button>
+              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={postForm.is_pinned}
+                  onChange={(e) => setPostForm({ ...postForm, is_pinned: e.target.checked })}
+                  className="rounded border-slate-300 text-teal-600"
+                />
+                <span>
+                  Pin to Home Spotlight (keeps displaying in the rotating window even after 7 days)
+                </span>
+              </label>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={saving || uploadingImg}
+                  className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                >
+                  {uploadingImg
+                    ? 'Uploading Photo...'
+                    : saving
+                      ? 'Saving...'
+                      : editingPostId
+                        ? 'Update Post'
+                        : 'Publish Post'}
+                </button>
+                {editingPostId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingPostId(null);
+                      setPostForm(EMPTY_POST);
+                    }}
+                    className="px-3 py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
             </form>
 
             <div className="bg-white rounded-xl border border-slate-200 divide-y">
               {newsPosts.map((p) => (
                 <div key={p.id} className="p-4 flex items-center justify-between gap-4">
                   <div>
-                    <div className="font-semibold text-slate-900">
-                      {p.title}{' '}
+                    <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-2">
+                      <span>{p.title}</span>
                       <span className="text-xs font-normal text-teal-700">({p.category})</span>
+                      {p.is_pinned && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          Pinned
+                        </span>
+                      )}
                     </div>
-                    <div className="text-xs text-slate-500">{p.summary}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">{p.summary}</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => runAction(() => deleteNewsPost(p.id), 'Post deleted.')}
-                    className="text-xs text-red-600 hover:underline shrink-0"
-                  >
-                    Delete
-                  </button>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPostId(p.id);
+                        setPostForm({
+                          title: p.title,
+                          category: p.category,
+                          summary: p.summary,
+                          content: p.content || '',
+                          image_url: p.image_url || '',
+                          is_pinned: Boolean(p.is_pinned),
+                        });
+                        scrollToTop();
+                      }}
+                      className="text-xs font-medium text-teal-700 hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runAction(
+                          () => saveNewsPost({ id: p.id, is_pinned: !p.is_pinned }),
+                          p.is_pinned ? 'Post unpinned from Home.' : 'Post pinned to Home Spotlight!'
+                        )
+                      }
+                      className={`text-xs font-medium px-2.5 py-1 rounded-md border ${
+                        p.is_pinned
+                          ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {p.is_pinned ? 'Unpin' : 'Pin'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runAction(() => deleteNewsPost(p.id), 'Post deleted.')}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
               {newsPosts.length === 0 && (
-                <div className="p-6 text-center text-sm text-slate-400">No news posts published yet.</div>
+                <div className="p-6 text-center text-sm text-slate-400">
+                  No news posts published yet.
+                </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* BOOKINGS TAB */}
+        {tab === 'bookings' && (
+          <div className="space-y-4">
+            {editingBooking && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  runAction(async () => {
+                    await updateBooking(editingBooking.id, {
+                      patient_name: editingBooking.patient_name.trim(),
+                      patient_phone: editingBooking.patient_phone.trim() || null,
+                      preferred_date: editingBooking.preferred_date,
+                      notes: editingBooking.notes.trim() || null,
+                      status: editingBooking.status,
+                    });
+                    setEditingBooking(null);
+                  }, `Booking ${editingBooking.reference_code} updated!`);
+                }}
+                className="bg-white p-5 rounded-xl border border-amber-400 ring-2 ring-amber-100 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="font-semibold text-slate-900">
+                    Edit Booking ({editingBooking.reference_code})
+                  </h2>
+                  <span className="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                    Editing Request
+                  </span>
+                </div>
+
+                <div className="grid md:grid-cols-4 gap-3">
+                  <input
+                    required
+                    placeholder="Patient Name"
+                    value={editingBooking.patient_name}
+                    onChange={(e) =>
+                      setEditingBooking({ ...editingBooking, patient_name: e.target.value })
+                    }
+                    className="border rounded-lg px-3 py-2 text-sm"
+                  />
+                  <input
+                    placeholder="Patient Phone"
+                    value={editingBooking.patient_phone}
+                    onChange={(e) =>
+                      setEditingBooking({ ...editingBooking, patient_phone: e.target.value })
+                    }
+                    className="border rounded-lg px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="date"
+                    required
+                    value={editingBooking.preferred_date}
+                    onChange={(e) =>
+                      setEditingBooking({ ...editingBooking, preferred_date: e.target.value })
+                    }
+                    className="border rounded-lg px-3 py-2 text-sm"
+                  />
+                  <select
+                    value={editingBooking.status}
+                    onChange={(e) =>
+                      setEditingBooking({
+                        ...editingBooking,
+                        status: e.target.value as BookingStatus,
+                      })
+                    }
+                    className="border rounded-lg px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                <input
+                  placeholder="Staff Notes / Appointment Time (Optional)"
+                  value={editingBooking.notes}
+                  onChange={(e) => setEditingBooking({ ...editingBooking, notes: e.target.value })}
+                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                />
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                  >
+                    {saving ? 'Saving...' : 'Update Booking'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingBooking(null)}
+                    className="px-3 py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-slate-600 border-b">
+                  <tr>
+                    <th className="p-3">Ref ID</th>
+                    <th className="p-3">Patient</th>
+                    <th className="p-3">Type</th>
+                    <th className="p-3">Details</th>
+                    <th className="p-3">Date</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {bookings.map((b) => (
+                    <tr key={b.id}>
+                      <td className="p-3 font-mono font-semibold text-teal-700">
+                        {b.reference_code}
+                      </td>
+                      <td className="p-3">
+                        <div className="font-medium">{b.patient_name}</div>
+                        <div className="text-xs text-slate-500">{b.patient_phone || '—'}</div>
+                      </td>
+                      <td className="p-3 capitalize">{b.booking_type}</td>
+                      <td className="p-3">
+                        {b.is_home_visit ? 'Home Visit' : b.center?.name || '—'}
+                        <div className="text-xs text-slate-500">
+                          {b.doctor ? `${b.doctor.name} (${b.doctor.specialty})` : b.test?.name || ''}
+                        </div>
+                        {b.notes && (
+                          <div className="text-xs text-amber-700 mt-0.5">Note: {b.notes}</div>
+                        )}
+                      </td>
+                      <td className="p-3">{b.preferred_date}</td>
+                      <td className="p-3">
+                        <select
+                          value={b.status}
+                          onChange={(e) =>
+                            runAction(
+                              () => updateBookingStatus(b.id, e.target.value as BookingStatus),
+                              'Booking status updated.'
+                            )
+                          }
+                          className="border rounded px-2 py-1 text-xs bg-white"
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="confirmed">Confirmed</option>
+                          <option value="completed">Completed</option>
+                          <option value="cancelled">Cancelled</option>
+                        </select>
+                      </td>
+                      <td className="p-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingBooking({
+                              id: b.id,
+                              reference_code: b.reference_code,
+                              patient_name: b.patient_name,
+                              patient_phone: b.patient_phone || '',
+                              preferred_date: b.preferred_date,
+                              notes: b.notes || '',
+                              status: b.status,
+                            });
+                            scrollToTop();
+                          }}
+                          className="text-xs font-medium text-teal-700 hover:underline"
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {bookings.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-6 text-center text-slate-400">
+                        No patient bookings yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
