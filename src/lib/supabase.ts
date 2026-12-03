@@ -77,3 +77,15 @@ export interface Booking {
   doctor?: { name: string; specialty: string } | null;
   test?: { name: string } | null;
 }
+
+export interface NewsPost {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+  content: string | null;
+  image_url: string | null;
+  is_featured_photo: boolean;
+  is_published: boolean;
+  created_at: string;
+}

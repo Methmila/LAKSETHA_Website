@@ -7,6 +7,7 @@ import {
   type DiagnosticTest,
   type Doctor,
   type DoctorSchedule,
+  type NewsPost
 } from './supabase';
 
 // ==========================================
@@ -226,4 +227,43 @@ export async function saveDiagnosticTest(test: Partial<DiagnosticTest>) {
 export async function deleteDiagnosticTest(id: string) {
   const { error } = await supabase.from('diagnostic_tests').delete().eq('id', id);
   if (error) throw error;
+}
+
+// ==========================================
+// NEWS & COMPANY GALLERY OPERATIONS
+// ==========================================
+
+export async function fetchNewsPosts(): Promise<NewsPost[]> {
+  const { data, error } = await supabase
+    .from('news_posts')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data as NewsPost[]) ?? [];
+}
+
+export async function saveNewsPost(post: Partial<NewsPost>) {
+  const { error } = post.id
+    ? await supabase.from('news_posts').update(post).eq('id', post.id)
+    : await supabase.from('news_posts').insert(post);
+  if (error) throw error;
+}
+
+export async function deleteNewsPost(id: string) {
+  const { error } = await supabase.from('news_posts').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function uploadNewsImage(file: File): Promise<string> {
+  const ext = file.name.split('.').pop() || 'jpg';
+  const filePath = `posts/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+  const { error } = await supabase.storage
+    .from('news-images')
+    .upload(filePath, file, { cacheControl: '3600', upsert: false });
+
+  if (error) throw error;
+
+  const { data } = supabase.storage.from('news-images').getPublicUrl(filePath);
+  return data.publicUrl;
 }

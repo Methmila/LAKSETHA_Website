@@ -4,18 +4,22 @@ import {
   deleteCenter,
   deleteDiagnosticTest,
   deleteDoctor,
+  deleteNewsPost,
   deleteSchedule,
   fetchAllBookings,
   fetchCenters,
   fetchDiagnosticTests,
   fetchDoctorsWithSchedules,
+  fetchNewsPosts,
   saveCenter,
   saveDiagnosticTest,
   saveDoctor,
+  saveNewsPost,
   saveSchedule,
   signInStaff,
   signOutStaff,
   updateBookingStatus,
+  uploadNewsImage,
 } from '../lib/backendApi';
 import {
   supabase,
@@ -25,6 +29,7 @@ import {
   type CenterType,
   type DiagnosticTest,
   type Doctor,
+  type NewsPost,
 } from '../lib/supabase';
 
 export const Route = createFileRoute('/admin')({
@@ -40,13 +45,15 @@ function AdminDashboardPage() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
-  const [tab, setTab] = useState<'bookings' | 'doctors' | 'centers' | 'tests'>('doctors');
+  const [tab, setTab] = useState<'bookings' | 'doctors' | 'centers' | 'tests' | 'news'>('doctors');
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [centers, setCenters] = useState<Center[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [tests, setTests] = useState<DiagnosticTest[]>([]);
+  const [newsPosts, setNewsPosts] = useState<NewsPost[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingImg, setUploadingImg] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [newCenter, setNewCenter] = useState({
@@ -77,6 +84,13 @@ function AdminDashboardPage() {
     preparation: '',
     price_lkr: '',
   });
+  const [newPost, setNewPost] = useState({
+    title: '',
+    category: 'Company News',
+    summary: '',
+    content: '',
+    image_url: '',
+  });
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -95,16 +109,18 @@ function AdminDashboardPage() {
   async function loadAllData() {
     setLoading(true);
     try {
-      const [b, c, d, t] = await Promise.all([
+      const [b, c, d, t, n] = await Promise.all([
         fetchAllBookings(),
         fetchCenters(),
         fetchDoctorsWithSchedules(),
         fetchDiagnosticTests(),
+        fetchNewsPosts(),
       ]);
       setBookings(b);
       setCenters(c);
       setDoctors(d);
       setTests(t);
+      setNewsPosts(n);
     } catch (err: any) {
       setFeedback({ type: 'error', text: err.message || 'Failed to load data from Supabase.' });
     } finally {
@@ -214,7 +230,7 @@ function AdminDashboardPage() {
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
         <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-          {(['doctors', 'centers', 'tests', 'bookings'] as const).map((t) => (
+          {(['doctors', 'centers', 'tests', 'bookings', 'news'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -228,7 +244,7 @@ function AdminDashboardPage() {
                   : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
               }`}
             >
-              {t}
+              {t === 'news' ? 'News & Photos' : t}
             </button>
           ))}
         </div>
@@ -663,6 +679,128 @@ function AdminDashboardPage() {
                 )}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* NEWS & PHOTOS TAB */}
+        {tab === 'news' && (
+          <div className="space-y-6">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                runAction(async () => {
+                  await saveNewsPost({
+                    title: newPost.title.trim(),
+                    category: newPost.category,
+                    summary: newPost.summary.trim(),
+                    content: newPost.content.trim() || null,
+                    image_url: newPost.image_url.trim() || null,
+                    is_featured_photo: true,
+                    is_published: true,
+                  });
+                  setNewPost({ title: '', category: 'Company News', summary: '', content: '', image_url: '' });
+                }, 'News post & photo published!');
+              }}
+              className="bg-white p-5 rounded-xl border border-slate-200 space-y-3"
+            >
+              <h2 className="font-semibold text-slate-900">Publish News Post or Company Photo</h2>
+              <div className="grid md:grid-cols-2 gap-3">
+                <input
+                  required
+                  placeholder="Post Headline (e.g., Free Diabetes Camp in Kurunegala)"
+                  value={newPost.title}
+                  onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <select
+                  value={newPost.category}
+                  onChange={(e) => setNewPost({ ...newPost, category: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                >
+                  <option value="Company News">Company News</option>
+                  <option value="Company Gallery">Company Gallery</option>
+                  <option value="Health Tips">Health Tips</option>
+                  <option value="Medical Camp">Medical Camp</option>
+                </select>
+              </div>
+
+              <input
+                required
+                placeholder="Short Summary (shown on cards)"
+                value={newPost.summary}
+                onChange={(e) => setNewPost({ ...newPost, summary: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 text-sm"
+              />
+
+              <textarea
+                rows={3}
+                placeholder="Full article details (optional)"
+                value={newPost.content}
+                onChange={(e) => setNewPost({ ...newPost, content: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 text-sm"
+              />
+
+              <div className="grid md:grid-cols-2 gap-3 items-center">
+                <input
+                  placeholder="Image URL (or upload a photo on the right)"
+                  value={newPost.image_url}
+                  onChange={(e) => setNewPost({ ...newPost, image_url: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={uploadingImg}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploadingImg(true);
+                    try {
+                      const url = await uploadNewsImage(file);
+                      setNewPost((prev) => ({ ...prev, image_url: url }));
+                      setFeedback({ type: 'success', text: 'Photo uploaded!' });
+                    } catch (err: any) {
+                      setFeedback({ type: 'error', text: err.message || 'Image upload failed' });
+                    } finally {
+                      setUploadingImg(false);
+                    }
+                  }}
+                  className="text-xs text-slate-600"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving || uploadingImg}
+                className="bg-teal-600 text-white px-4 py-2 rounded-lg text-sm font-medium"
+              >
+                {uploadingImg ? 'Uploading Photo...' : saving ? 'Publishing...' : 'Publish Post'}
+              </button>
+            </form>
+
+            <div className="bg-white rounded-xl border border-slate-200 divide-y">
+              {newsPosts.map((p) => (
+                <div key={p.id} className="p-4 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="font-semibold text-slate-900">
+                      {p.title}{' '}
+                      <span className="text-xs font-normal text-teal-700">({p.category})</span>
+                    </div>
+                    <div className="text-xs text-slate-500">{p.summary}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => runAction(() => deleteNewsPost(p.id), 'Post deleted.')}
+                    className="text-xs text-red-600 hover:underline shrink-0"
+                  >
+                    Delete
+                  </button>
+                </div>
+              ))}
+              {newsPosts.length === 0 && (
+                <div className="p-6 text-center text-sm text-slate-400">No news posts published yet.</div>
+              )}
+            </div>
           </div>
         )}
       </main>

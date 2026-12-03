@@ -1,117 +1,138 @@
-import { Clock, Mail, Siren } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Activity, Clock, Mail, Phone } from "lucide-react";
 
 import { contact } from "@/data/clinicData";
-import { generalInquiryMessage, whatsappUrl } from "@/lib/whatsapp";
-import { NAV_LINKS } from "./Header";
-import { LogoMark, WhatsAppIcon } from "./icons";
+import { WhatsAppIcon } from "./icons";
 
 export function Footer() {
+  const defaultWa = `https://api.whatsapp.com/send?phone=${contact.whatsappNumber}&text=${encodeURIComponent(
+    "Hello Laksetha Diagnostic Service, I would like to inquire about your services."
+  )}`;
+
   return (
-    <footer className="bg-primary-deep text-primary-foreground">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
-        <div>
+    <footer className="border-t border-border bg-card text-foreground">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-3">
           <div className="flex items-center gap-2.5">
-            <LogoMark className="size-10" />
-            <p className="font-display text-lg font-semibold leading-tight">{contact.name}</p>
+            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <Activity className="size-5" />
+            </div>
+            <span className="text-lg font-bold">{contact.name}</span>
           </div>
-          <p className="mt-4 max-w-xs text-sm text-primary-foreground/75">
-            Accurate laboratory testing and trusted specialist channeling for families across Sri
-            Lanka.
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Accurate diagnostic laboratory testing, home-visit sample collection, and specialist
+            doctor channeling across Sri Lanka.
           </p>
+          <div className="flex flex-wrap gap-2 pt-2">
+            {Object.entries(contact.socialLinks).map(([platform, url]) => (
+              <a
+                key={platform}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-semibold capitalize text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+              >
+                {platform}
+              </a>
+            ))}
+          </div>
         </div>
 
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-primary-foreground/70">
-            Contact
-          </h2>
-          <ul className="mt-4 grid gap-4 text-sm">
-            <li className="flex gap-3">
-              <Siren className="size-5 shrink-0 text-primary-glow" aria-hidden="true" />
-              <span>
-                <span className="block text-primary-foreground/70">Emergency hotline</span>
-                <a
-                  href={`tel:${contact.emergencyHotline.replace(/[^\d+]/g, "")}`}
-                  className="text-base font-semibold underline-offset-4 hover:underline"
-                >
-                  {contact.emergencyHotline}
-                </a>
-              </span>
-            </li>
-            <li className="flex gap-3">
-              <Mail className="size-5 shrink-0 text-primary-glow" aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block text-primary-foreground/70">Email</span>
-                <a
-                  href={`mailto:${contact.email}`}
-                  className="break-all font-medium underline-offset-4 hover:underline"
-                >
-                  {contact.email}
-                </a>
-              </span>
+          <h3 className="text-sm font-bold tracking-wider uppercase">Quick Links</h3>
+          <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
+            <li>
+              <a href="/#about" className="hover:text-primary">
+                About & Gallery
+              </a>
             </li>
             <li>
+              <a href="/#centers" className="hover:text-primary">
+                Channeling Centers
+              </a>
+            </li>
+            <li>
+              <a href="/#doctors" className="hover:text-primary">
+                Doctor Timetables
+              </a>
+            </li>
+            <li>
+              <a href="/#tests" className="hover:text-primary">
+                Diagnostic Tests
+              </a>
+            </li>
+            <li>
+              <Link to="/news" className="font-semibold text-primary hover:underline">
+                News & Company Posts
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-bold tracking-wider uppercase">Working Hours</h3>
+          <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
+            {contact.workingHours.map((item) => (
+              <li key={item.label} className="flex items-start gap-2">
+                <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div>
+                  <div className="font-medium text-foreground">{item.label}</div>
+                  <div>{item.value}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-bold tracking-wider uppercase">Contact Desk</h3>
+          <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
+            <li className="flex items-center gap-2">
+              <Phone className="size-4 shrink-0 text-primary" />
+              <a href={`tel:${contact.emergencyHotline.replace(/\s+/g, "")}`} className="hover:text-primary">
+                {contact.emergencyHotline}
+              </a>
+            </li>
+            <li className="flex items-center gap-2">
+              <Mail className="size-4 shrink-0 text-primary" />
+              <a href={`mailto:${contact.email}`} className="hover:text-primary">
+                {contact.email}
+              </a>
+            </li>
+            <li className="pt-1">
               <a
-                href={whatsappUrl(generalInquiryMessage())}
+                href={defaultWa}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 font-medium underline-offset-4 hover:underline"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-95"
               >
-                <WhatsAppIcon className="size-5 text-primary-glow" />
-                Message us on WhatsApp
+                <WhatsAppIcon className="size-4" />
+                Chat on WhatsApp
               </a>
             </li>
           </ul>
         </div>
-
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-primary-foreground/70">
-            Working hours
-          </h2>
-          <ul className="mt-4 grid gap-3 text-sm">
-            {contact.workingHours.map((row) => (
-              <li key={row.label} className="flex gap-3">
-                <Clock className="size-5 shrink-0 text-primary-glow" aria-hidden="true" />
-                <span>
-                  <span className="block text-primary-foreground/70">{row.label}</span>
-                  <span className="font-medium">{row.value}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <nav aria-label="Footer">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-primary-foreground/70">
-            Quick links
-          </h2>
-          <ul className="mt-4 grid gap-2.5 text-sm">
-            {NAV_LINKS.map((link) => (
-              <li key={link.href}>
-                <a href={link.href} className="font-medium underline-offset-4 hover:underline">
-                  {link.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
       </div>
-      <div className="border-t border-primary-foreground/15">
-        <p className="mx-auto max-w-6xl px-4 py-5 pr-20 text-sm text-primary-foreground/70 sm:px-6">
-          © {new Date().getFullYear()} {contact.name}. All rights reserved.
-        </p>
+
+      <div className="border-t border-border/60 py-5 text-center text-xs text-muted-foreground">
+        © {new Date().getFullYear()} {contact.name}. All rights reserved.
       </div>
     </footer>
   );
 }
 
 export function FloatingWhatsApp() {
+  const defaultWa = `https://api.whatsapp.com/send?phone=${contact.whatsappNumber}&text=${encodeURIComponent(
+    "Hello Laksetha Diagnostic Service, I have an inquiry."
+  )}`;
+
   return (
     <a
-      href={whatsappUrl(generalInquiryMessage())}
+      href={defaultWa}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Chat with us on WhatsApp"
-      className="fixed bottom-5 right-5 z-50 grid size-14 place-items-center rounded-full bg-whatsapp text-whatsapp-foreground shadow-soft ring-4 ring-background transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-ring"
+      aria-label="Chat with Laksetha Diagnostic Service on WhatsApp"
+      className="fixed right-5 bottom-5 z-50 flex size-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition-transform hover:scale-105"
     >
       <WhatsAppIcon className="size-7" />
     </a>

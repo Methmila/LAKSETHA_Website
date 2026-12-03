@@ -1,72 +1,100 @@
-import { ArrowRight, CalendarCheck, Home, MapPin, ShieldCheck } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, Clock, MapPin, Newspaper, ShieldCheck, Sparkles } from "lucide-react";
 
-import heroImage from "@/assets/laksetha-lab-technologist.jpg";
-import { Button } from "@/components/ui/button";
+import labTechnologistImg from "@/assets/laksetha-lab-technologist.jpg";
+import { WhatsAppIcon } from "./icons";
 
 export function Hero() {
   return (
-    <section id="top" className="relative isolate overflow-hidden bg-hero">
-      <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
-        <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-sm font-medium text-accent-foreground shadow-xs">
-            <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
-            Medical laboratory &amp; doctor channeling · Sri Lanka
-          </p>
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.08] text-foreground sm:text-5xl lg:text-[3.4rem]">
-            Laksetha Diagnostic Service
-            <span className="mt-2 block text-primary">Accurate tests. Trusted specialists.</span>
-          </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-            Reliable laboratory testing and specialist doctor channeling under one roof — with
-            convenient centers, home sample collection and booking in a single WhatsApp message.
-          </p>
+    <section className="relative overflow-hidden border-b border-border/60 bg-gradient-to-b from-primary/5 via-background to-background py-14 sm:py-22">
+      {/* Subtle decorative glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 right-0 h-96 w-96 rounded-full bg-primary/10 blur-3xl"
+      />
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button asChild size="lg" className="h-12 px-6 text-base shadow-soft">
-              <a href="#booking">
-                <CalendarCheck />
-                Channel a Doctor / Book Test
-              </a>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
-              <a href="#centers">
-                <MapPin />
-                Find a Center
-                <ArrowRight />
-              </a>
-            </Button>
+      <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <div className="space-y-6">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary">
+            <Sparkles className="size-3.5" />
+            Trusted Diagnostic & Specialist Channeling Network
           </div>
 
-          <ul className="mt-8 grid gap-x-6 gap-y-2 text-sm text-muted-foreground sm:grid-cols-3">
-            {["Automated analysers", "Qualified medical staff", "Fast report delivery"].map((item) => (
-              <li key={item} className="flex items-center gap-2">
-                <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                {item}
-              </li>
-            ))}
-          </ul>
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl sm:leading-[1.12]">
+            Accurate Lab Diagnostics &{" "}
+            <span className="text-primary">Specialist Channeling</span> Near You.
+          </h1>
+
+          <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+            Fast, reliable blood testing, home-visit sample collection, and convenient doctor
+            appointments across our branches—book directly on WhatsApp in seconds.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <a
+              href="#booking"
+              className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:opacity-95"
+            >
+              <WhatsAppIcon className="size-5" />
+              Channel Doctor / Book Test
+            </a>
+            <a
+              href="#centers"
+              className="inline-flex h-12 items-center gap-2 rounded-xl border border-border bg-card px-5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-secondary"
+            >
+              <MapPin className="size-4 text-primary" />
+              Find a Branch
+            </a>
+            <Link
+              to="/news"
+              className="inline-flex h-12 items-center gap-1.5 px-3 text-sm font-semibold text-primary hover:underline"
+            >
+              <Newspaper className="size-4" />
+              Latest News
+              <ArrowRight className="size-4" />
+            </Link>
+          </div>
+
+          {/* Modern Feature Pills */}
+          <div className="grid grid-cols-3 gap-3 pt-4 sm:max-w-lg">
+            <div className="rounded-2xl border border-border bg-card/80 p-3.5 shadow-xs">
+              <ShieldCheck className="size-5 text-primary" />
+              <div className="mt-1.5 text-sm font-bold text-foreground">ISO-Grade</div>
+              <div className="text-xs text-muted-foreground">Quality Control</div>
+            </div>
+            <div className="rounded-2xl border border-border bg-card/80 p-3.5 shadow-xs">
+              <Clock className="size-5 text-primary" />
+              <div className="mt-1.5 text-sm font-bold text-foreground">Same-Day</div>
+              <div className="text-xs text-muted-foreground">Digital Reports</div>
+            </div>
+            <div className="rounded-2xl border border-border bg-card/80 p-3.5 shadow-xs">
+              <MapPin className="size-5 text-primary" />
+              <div className="mt-1.5 text-sm font-bold text-foreground">Home Visits</div>
+              <div className="text-xs text-muted-foreground">Doorstep Testing</div>
+            </div>
+          </div>
         </div>
 
-        <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-          <div
-            className="absolute -inset-3 -z-10 rounded-[2.25rem] bg-brand-gradient opacity-15 blur-2xl"
-            aria-hidden="true"
-          />
-          <img
-            src={heroImage}
-            alt="Laboratory technologist preparing blood samples beside an automated analyser"
-            width={1024}
-            height={1280}
-            fetchPriority="high"
-            className="aspect-[4/5] w-full rounded-[2rem] object-cover shadow-soft sm:aspect-[5/6] lg:aspect-[4/5]"
-          />
-          <div className="absolute -bottom-5 left-4 right-4 flex items-center gap-3 rounded-2xl border border-border bg-background p-4 shadow-card sm:left-auto sm:right-6 sm:w-72">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
-              <Home className="size-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">Home-visit collection</p>
-              <p className="text-sm text-muted-foreground">Blood samples taken at your doorstep</p>
+        {/* Modern Visual Card */}
+        <div className="relative">
+          <div className="overflow-hidden rounded-3xl border border-border bg-card p-2 shadow-soft">
+            <img
+              src={labTechnologistImg}
+              alt="Laksetha Diagnostic Service medical laboratory technologist"
+              className="h-[340px] w-full rounded-2xl object-cover sm:h-[420px]"
+            />
+          </div>
+
+          {/* Floating Status Badge */}
+          <div className="mt-4 rounded-2xl border border-border bg-card/95 p-4 shadow-card backdrop-blur-md sm:absolute sm:-bottom-5 sm:-left-6 sm:mt-0 sm:max-w-xs">
+            <div className="flex items-center gap-3">
+              <span className="flex size-3 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20" />
+              <div>
+                <p className="text-xs font-bold text-foreground">Instant WhatsApp Desk</p>
+                <p className="text-xs text-muted-foreground">
+                  Check doctor availability & test prep anytime
+                </p>
+              </div>
             </div>
           </div>
         </div>

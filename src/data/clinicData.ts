@@ -41,18 +41,24 @@ export const CENTER_TYPE_LABELS: Record<CenterType, string> = {
 /* Contact details                                                            */
 /* -------------------------------------------------------------------------- */
 
+// 1. Replace the `contact` object with this (update URLs with real company links):
 export const contact = {
   name: "Laksetha Diagnostic Service",
   /** WhatsApp number in international format, digits only (no +, spaces or leading 0). */
   whatsappNumber: "94716904455",
   emergencyHotline: "+94 11 000 0000",
-  email: "info@example.com",
+  email: "info@laksethadiagnostics.lk",
   workingHours: [
     { label: "Monday – Saturday", value: "6:30 AM – 8:00 PM" },
     { label: "Sunday & Poya days", value: "7:00 AM – 1:00 PM" },
   ],
+  socialLinks: {
+    facebook: "https://facebook.com",
+    instagram: "https://instagram.com",
+    youtube: "https://youtube.com",
+    tiktok: "https://tiktok.com",
+  },
 };
-
 /* -------------------------------------------------------------------------- */
 /* Centers & collection points                                                */
 /* -------------------------------------------------------------------------- */
@@ -262,3 +268,45 @@ export const testCategories: TestCategory[] = [
 /** Value used in the booking form when the patient wants a home visit. */
 export const HOME_VISIT_ID = "home-visit";
 export const HOME_VISIT_LABEL = "Home Visit (sample collected at your home)";
+
+/* -------------------------------------------------------------------------- */
+/* Fallback News & Company Gallery Photos (Used when DB has no posts yet)     */
+/* -------------------------------------------------------------------------- */
+
+export interface NewsItem {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+  content?: string | null | undefined;
+  imageUrl?: string | null | undefined;
+  isFeaturedPhoto?: boolean | undefined;
+  createdAt: string;
+}
+
+export const fallbackNewsPosts: NewsItem[] = [
+  {
+    id: "welcome-laksetha",
+    title: "Modern Automated Laboratory & Specialist Channeling Network",
+    category: "Company News",
+    summary:
+      "Laksetha Diagnostic Service continues to expand accurate blood testing and specialist doctor channeling across our centers.",
+    content:
+      "Equipped with modern automated analyzers and experienced medical technologists, our laboratories ensure fast and reliable diagnostic reports alongside comfortable specialist channeling facilities.",
+    imageUrl: "",
+    isFeaturedPhoto: true,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "home-visit-launch",
+    title: "Home-Visit Blood Sample Collection Now Available",
+    category: "Service Update",
+    summary:
+      "Book a qualified phlebotomist to collect blood samples safely from your home via WhatsApp.",
+    content:
+      "Elderly patients and busy families can now schedule morning fasting blood tests and routine panels from home with digital report delivery.",
+    imageUrl: "",
+    isFeaturedPhoto: false,
+    createdAt: new Date().toISOString(),
+  },
+];
