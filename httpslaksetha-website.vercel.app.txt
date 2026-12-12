@@ -1,0 +1,13 @@
+https://laksetha-website.vercel.app
+https://laksetha-website.vercel.app/admin
+
+user name - mmethmilakarunarathna@gmail.com
+passward - 200441
+
+-----------------------------------------------
+.env
+-----------------------------------------------
+
+VITE_SUPABASE_URL=https://ahsxurfegkamjbyzzogj.supabase.co
+VITE_SUPABASE_ANON_KEY=sb_publishable_WAit78OZRUE2LR8jzq7rtg_gYoVjpDK
+VITE_DEFAULT_WHATSAPP=94740448570

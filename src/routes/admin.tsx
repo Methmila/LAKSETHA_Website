@@ -24,6 +24,12 @@ import {
   uploadNewsImage,
 } from '../lib/backendApi';
 import {
+  DEFAULT_SITE_SETTINGS,
+  fetchSiteSettings,
+  saveSiteSettings,
+  type SiteSettings,
+} from '../lib/siteSettings';
+import {
   supabase,
   type Booking,
   type BookingStatus,
@@ -92,12 +98,13 @@ function AdminDashboardPage() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
-  const [tab, setTab] = useState<'bookings' | 'doctors' | 'centers' | 'tests' | 'news'>('doctors');
+  const [tab, setTab] = useState<'bookings' | 'doctors' | 'centers' | 'tests' | 'news' | 'settings'>('doctors');
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [centers, setCenters] = useState<Center[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [tests, setTests] = useState<DiagnosticTest[]>([]);
   const [newsPosts, setNewsPosts] = useState<NewsPost[]>([]);
+  const [siteForm, setSiteForm] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
@@ -143,18 +150,20 @@ function AdminDashboardPage() {
   async function loadAllData() {
     setLoading(true);
     try {
-      const [b, c, d, t, n] = await Promise.all([
+      const [b, c, d, t, n, s] = await Promise.all([
         fetchAllBookings(),
         fetchCenters(),
         fetchDoctorsWithSchedules(),
         fetchDiagnosticTests(),
         fetchNewsPosts(),
+        fetchSiteSettings(),
       ]);
       setBookings(b);
       setCenters(c);
       setDoctors(d);
       setTests(t);
       setNewsPosts(n);
+      setSiteForm(s);
     } catch (err: any) {
       setFeedback({ type: 'error', text: err.message || 'Failed to load data from Supabase.' });
     } finally {
@@ -268,7 +277,7 @@ function AdminDashboardPage() {
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
         <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-          {(['doctors', 'centers', 'tests', 'news', 'bookings'] as const).map((t) => (
+          {(['doctors', 'centers', 'tests', 'news', 'bookings', 'settings'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -282,7 +291,7 @@ function AdminDashboardPage() {
                   : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
               }`}
             >
-              {t === 'news' ? 'News & Photos' : t}
+              {t === 'news' ? 'News & Photos' : t === 'settings' ? 'Site & Contact' : t}
             </button>
           ))}
         </div>
@@ -1350,6 +1359,181 @@ function AdminDashboardPage() {
               </table>
             </div>
           </div>
+        )}
+
+        {/* SITE & CONTACT SETTINGS TAB */}
+        {tab === 'settings' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              runAction(
+                () => saveSiteSettings(siteForm),
+                'Site contact details & opening hours updated!'
+              );
+            }}
+            className="bg-white p-6 rounded-xl border border-slate-200 space-y-6"
+          >
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Common Contact Details, Opening Hours & Social Links
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                These details appear in the Header &quot;Call Me&quot; button, Footer Contact Desk, and default WhatsApp inquiry button.
+              </p>
+            </div>
+
+            {/* Common Contact Numbers */}
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-teal-800 border-b pb-1">
+                1. Common Contact &amp; Inquiry Desk
+              </h3>
+              <div className="grid md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Call Hotline (Header &amp; Footer)
+                  </label>
+                  <input
+                    required
+                    placeholder="+94 71 448 8862"
+                    value={siteForm.emergency_hotline}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, emergency_hotline: e.target.value })
+                    }
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Common WhatsApp Inquiry Number
+                  </label>
+                  <input
+                    required
+                    placeholder="94714488862"
+                    value={siteForm.whatsapp_number}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, whatsapp_number: e.target.value })
+                    }
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Official Email Address
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="laksethawariyapola@gmail.com"
+                    value={siteForm.email}
+                    onChange={(e) => setSiteForm({ ...siteForm, email: e.target.value })}
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Working Hours */}
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-teal-800 border-b pb-1">
+                2. Footer Opening Hours (Leave Row 2 blank for single Monday–Sunday schedule)
+              </h3>
+              <div className="grid md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Row 1 Days (e.g., Monday – Sunday)
+                  </label>
+                  <input
+                    placeholder="Monday – Sunday"
+                    value={siteForm.hours_weekday_label}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, hours_weekday_label: e.target.value })
+                    }
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Row 1 Time (e.g., 6:30 AM – 8:00 PM)
+                  </label>
+                  <input
+                    placeholder="6:30 AM – 8:00 PM"
+                    value={siteForm.hours_weekday_value}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, hours_weekday_value: e.target.value })
+                    }
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Row 2 Days (Optional — e.g., Sunday &amp; Poya days)
+                  </label>
+                  <input
+                    placeholder="Leave empty if Row 1 covers all days"
+                    value={siteForm.hours_weekend_label}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, hours_weekend_label: e.target.value })
+                    }
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Row 2 Time (Optional — e.g., 7:00 AM – 1:00 PM)
+                  </label>
+                  <input
+                    placeholder="7:00 AM – 1:00 PM"
+                    value={siteForm.hours_weekend_value}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, hours_weekend_value: e.target.value })
+                    }
+                    className="w-full border rounded-lg px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Social Media URLs */}
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-teal-800 border-b pb-1">
+                3. Social Media Links
+              </h3>
+              <div className="grid md:grid-cols-2 gap-3">
+                <input
+                  placeholder="Facebook URL"
+                  value={siteForm.facebook_url}
+                  onChange={(e) => setSiteForm({ ...siteForm, facebook_url: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="Instagram URL"
+                  value={siteForm.instagram_url}
+                  onChange={(e) => setSiteForm({ ...siteForm, instagram_url: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="YouTube URL"
+                  value={siteForm.youtube_url}
+                  onChange={(e) => setSiteForm({ ...siteForm, youtube_url: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="TikTok URL"
+                  value={siteForm.tiktok_url}
+                  onChange={(e) => setSiteForm({ ...siteForm, tiktok_url: e.target.value })}
+                  className="border rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-lg text-sm font-medium"
+            >
+              {saving ? 'Saving...' : 'Save Site & Contact Details'}
+            </button>
+          </form>
         )}
       </main>
     </div>

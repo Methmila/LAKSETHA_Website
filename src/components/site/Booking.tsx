@@ -4,19 +4,18 @@ import { FlaskConical, Stethoscope } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  HOME_VISIT_ID,
-  HOME_VISIT_LABEL,
   type Center,
   type Doctor,
   type TestCategory,
 } from "@/data/clinicData";
 import { submitBookingAndGetWhatsAppUrl } from "@/lib/backendApi";
 import { channelingCenters, doctorsAtCenter, formatSession } from "@/lib/clinic";
+import { useLanguage } from "@/lib/i18n";
+import { useSiteSettings } from "@/lib/siteSettings";
 import {
   buildChannelingMessage,
   buildTestMessage,
   formatBookingDate,
-  whatsappUrl,
 } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "./icons";
 import { SectionHeading } from "./SectionHeading";
@@ -92,6 +91,8 @@ export function Booking({
   doctors: Doctor[];
   testCategories: TestCategory[];
 }) {
+  const { t } = useLanguage();
+  const settings = useSiteSettings();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [lastRefCode, setLastRefCode] = useState<string | null>(null);
@@ -109,19 +110,17 @@ export function Booking({
   const doctor = availableDoctors.find((d) => d.id === value.doctorId);
   const doctorSessions = doctor?.sessions.filter((s) => s.centerId === value.centerId) ?? [];
   const allTests = testCategories.flatMap((c) => c.tests);
-  const test = allTests.find((t) => t.id === value.testId);
+  const test = allTests.find((tItem) => tItem.id === value.testId);
   const locationCenter = centers.find((c) => c.id === value.location);
-  const locationLabel =
-    value.location === HOME_VISIT_ID
-      ? "Home Visit"
-      : locationCenter
-        ? `${locationCenter.name} (${locationCenter.city})`
-        : "";
+  const locationLabel = locationCenter
+    ? `${locationCenter.name} (${locationCenter.city})`
+    : "";
 
   const dateLabel = value.date ? formatBookingDate(value.date) : "";
   const name = value.patientName.trim();
   const blank = "—";
 
+  // Outgoing WhatsApp message always remains in English
   const message =
     value.mode === "channeling"
       ? buildChannelingMessage({
@@ -145,7 +144,7 @@ export function Booking({
       if (!center) next["booking-center"] = "Please choose a channeling center.";
       if (!doctor) next["booking-doctor"] = "Please choose a doctor.";
     } else {
-      if (!locationLabel) next["booking-location"] = "Please choose a center or home visit.";
+      if (!locationLabel) next["booking-location"] = "Please choose a center.";
       if (!test) next["booking-test"] = "Please choose a test.";
     }
     if (!value.date) next["booking-date"] = "Please choose a preferred date.";
@@ -159,7 +158,7 @@ export function Booking({
     setLastRefCode(null);
 
     try {
-      const isHomeVisit = value.mode === "test" && value.location === HOME_VISIT_ID;
+      const isHomeVisit = false;
       const selectedCenter = value.mode === "channeling" ? center : locationCenter;
 
       const { referenceCode, whatsappUrl: liveWaUrl } = await submitBookingAndGetWhatsAppUrl({
@@ -179,8 +178,12 @@ export function Booking({
       setLastRefCode(referenceCode);
       window.open(liveWaUrl, "_blank", "noopener,noreferrer");
     } catch {
-      // Fallback to direct WhatsApp link so patients are never blocked if offline
-      window.open(whatsappUrl(message), "_blank", "noopener,noreferrer");
+      const fallbackPhone = settings.whatsapp_number.replace(/\D/g, "");
+      window.open(
+        `https://api.whatsapp.com/send?phone=${fallbackPhone}&text=${encodeURIComponent(message)}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -190,16 +193,15 @@ export function Booking({
     errors[id] ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
 
   const tabs: { mode: BookingMode; label: string; icon: typeof Stethoscope }[] = [
-    { mode: "channeling", label: "Doctor Channeling", icon: Stethoscope },
-    { mode: "test", label: "Diagnostic / Blood Test", icon: FlaskConical },
+    { mode: "channeling", label: t("booking.tabChanneling"), icon: Stethoscope },
+    { mode: "test", label: t("booking.tabTest"), icon: FlaskConical },
   ];
 
   return (
     <section id="booking" className="bg-background py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionHeading eyebrow="Book in a minute" title="WhatsApp Inquiry & Booking">
-          Fill in a few details and we will open WhatsApp with your request ready to send. Our
-          team replies to confirm your time.
+        <SectionHeading eyebrow={t("booking.eyebrow")} title={t("booking.title")}>
+          {t("booking.subtitle")}
         </SectionHeading>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
@@ -243,7 +245,7 @@ export function Booking({
                 <>
                   <Field
                     id="booking-center"
-                    label="Preferred Channeling Center"
+                    label={t("booking.centerLabel")}
                     error={errors["booking-center"]}
                   >
                     <select
@@ -259,7 +261,7 @@ export function Booking({
                         set({ centerId, doctorId: stillThere ? value.doctorId : "" });
                       }}
                     >
-                      <option value="">Select a center</option>
+                      <option value="">{t("booking.centerPlaceholder")}</option>
                       {channeling.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name} — {c.city}
@@ -269,13 +271,13 @@ export function Booking({
                   </Field>
                   <Field
                     id="booking-doctor"
-                    label="Doctor"
+                    label={t("booking.doctorLabel")}
                     error={errors["booking-doctor"]}
                     hint={
                       doctorSessions.length > 0
                         ? `Visits ${doctorSessions.map(formatSession).join(" · ")}`
                         : !value.centerId
-                          ? "Choose a center first to see its doctors."
+                          ? t("booking.doctorHint")
                           : undefined
                     }
                   >
@@ -287,7 +289,7 @@ export function Booking({
                       {...invalid("booking-doctor")}
                       onChange={(e) => set({ doctorId: e.target.value })}
                     >
-                      <option value="">Select a doctor</option>
+                      <option value="">{t("booking.doctorPlaceholder")}</option>
                       {availableDoctors.map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.name} — {d.specialty}
@@ -300,7 +302,7 @@ export function Booking({
                 <>
                   <Field
                     id="booking-location"
-                    label="Preferred Center / Home Visit"
+                    label={t("booking.locationLabel")}
                     error={errors["booking-location"]}
                   >
                     <select
@@ -310,8 +312,7 @@ export function Booking({
                       {...invalid("booking-location")}
                       onChange={(e) => set({ location: e.target.value })}
                     >
-                      <option value="">Select a center or home visit</option>
-                      <option value={HOME_VISIT_ID}>{HOME_VISIT_LABEL}</option>
+                      <option value="">{t("booking.locationPlaceholder")}</option>
                       {centers.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name} — {c.city}
@@ -321,7 +322,7 @@ export function Booking({
                   </Field>
                   <Field
                     id="booking-test"
-                    label="Required Test"
+                    label={t("booking.testLabel")}
                     error={errors["booking-test"]}
                     hint={test ? test.note : undefined}
                   >
@@ -332,12 +333,12 @@ export function Booking({
                       {...invalid("booking-test")}
                       onChange={(e) => set({ testId: e.target.value })}
                     >
-                      <option value="">Select a test</option>
+                      <option value="">{t("booking.testPlaceholder")}</option>
                       {testCategories.map((category) => (
                         <optgroup key={category.id} label={category.name}>
-                          {category.tests.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
+                          {category.tests.map((tItem) => (
+                            <option key={tItem.id} value={tItem.id}>
+                              {tItem.name}
                             </option>
                           ))}
                         </optgroup>
@@ -347,7 +348,7 @@ export function Booking({
                 </>
               )}
 
-              <Field id="booking-date" label="Preferred Date" error={errors["booking-date"]}>
+              <Field id="booking-date" label={t("booking.dateLabel")} error={errors["booking-date"]}>
                 <input
                   id="booking-date"
                   type="date"
@@ -358,13 +359,13 @@ export function Booking({
                   onChange={(e) => set({ date: e.target.value })}
                 />
               </Field>
-              <Field id="booking-name" label="Patient Name" error={errors["booking-name"]}>
+              <Field id="booking-name" label={t("booking.nameLabel")} error={errors["booking-name"]}>
                 <input
                   id="booking-name"
                   type="text"
                   autoComplete="name"
                   maxLength={80}
-                  placeholder="Full name of the patient"
+                  placeholder={t("booking.namePlaceholder")}
                   className={fieldClass}
                   value={value.patientName}
                   {...invalid("booking-name")}
@@ -380,16 +381,16 @@ export function Booking({
                   className="h-13 w-full text-base"
                 >
                   <WhatsAppIcon className="size-5!" />
-                  {submitting ? "Saving & Opening WhatsApp..." : "Send Request via WhatsApp"}
+                  {submitting ? t("booking.submittingBtn") : t("booking.submitBtn")}
                 </Button>
                 {lastRefCode && (
                   <p className="mt-3 rounded-lg bg-emerald-50 p-2.5 text-center text-sm font-medium text-emerald-800">
-                    Request recorded! Your Reference ID is{" "}
-                    <span className="font-mono font-bold">{lastRefCode}</span>.
+                    Request recorded! Reference ID:{" "}
+                    <span className="font-mono font-bold">{lastRefCode}</span>
                   </p>
                 )}
                 <p className="mt-3 text-center text-sm text-muted-foreground">
-                  Nothing is sent until you press send in WhatsApp.
+                  {t("booking.nothingSent")}
                 </p>
               </div>
             </form>
@@ -399,10 +400,8 @@ export function Booking({
             aria-label="Message preview"
             className="rounded-3xl border border-border bg-secondary p-5 sm:p-8"
           >
-            <h3 className="text-lg font-semibold text-foreground">Your message preview</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              This is exactly what will be typed into WhatsApp for you.
-            </p>
+            <h3 className="text-lg font-semibold text-foreground">{t("booking.previewTitle")}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{t("booking.previewSubtitle")}</p>
             <div className="mt-5 rounded-2xl rounded-tr-sm border border-border bg-background p-4 shadow-card">
               <p
                 data-testid="message-preview"

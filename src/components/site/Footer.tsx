@@ -2,12 +2,30 @@ import { Link } from "@tanstack/react-router";
 import { Activity, Clock, Mail, Phone } from "lucide-react";
 
 import { contact } from "@/data/clinicData";
+import { useLanguage } from "@/lib/i18n";
+import { useSiteSettings } from "@/lib/siteSettings";
 import { WhatsAppIcon } from "./icons";
 
 export function Footer() {
-  const defaultWa = `https://api.whatsapp.com/send?phone=${contact.whatsappNumber}&text=${encodeURIComponent(
+  const { t } = useLanguage();
+  const settings = useSiteSettings();
+
+  const cleanWa = settings.whatsapp_number.replace(/\D/g, "");
+  const defaultWa = `https://api.whatsapp.com/send?phone=${cleanWa}&text=${encodeURIComponent(
     "Hello Laksetha Diagnostic Service, I would like to inquire about your services."
   )}`;
+
+  const workingHours = [
+    { label: settings.hours_weekday_label, value: settings.hours_weekday_value },
+    { label: settings.hours_weekend_label, value: settings.hours_weekend_value },
+  ].filter((item) => item.label.trim() || item.value.trim());
+
+  const socials = [
+    { name: "Facebook", url: settings.facebook_url },
+    { name: "Instagram", url: settings.instagram_url },
+    { name: "Youtube", url: settings.youtube_url },
+    { name: "Tiktok", url: settings.tiktok_url },
+  ].filter((s) => s.url.trim());
 
   return (
     <footer className="border-t border-border bg-card text-foreground">
@@ -28,65 +46,62 @@ export function Footer() {
             </div>
             <span className="text-lg font-bold">{contact.name}</span>
           </div>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Accurate diagnostic laboratory testing, home-visit sample collection, and specialist
-            doctor channeling across Sri Lanka.
-          </p>
+          <p className="text-sm leading-relaxed text-muted-foreground">{t("footer.tagline")}</p>
           <div className="flex flex-wrap gap-2 pt-2">
-            {Object.entries(contact.socialLinks).map(([platform, url]) => (
+            {socials.map((s) => (
               <a
-                key={platform}
-                href={url}
+                key={s.name}
+                href={s.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-semibold capitalize text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+                className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-primary"
               >
-                {platform}
+                {s.name}
               </a>
             ))}
           </div>
         </div>
 
         <div>
-          <h3 className="text-sm font-bold tracking-wider uppercase">Quick Links</h3>
+          <h3 className="text-sm font-bold tracking-wider uppercase">{t("footer.quickLinks")}</h3>
           <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
             <li>
               <a href="/#about" className="hover:text-primary">
-                About & Gallery
+                {t("footer.aboutGallery")}
               </a>
             </li>
             <li>
               <a href="/#centers" className="hover:text-primary">
-                Channeling Centers
+                {t("footer.centers")}
               </a>
             </li>
             <li>
               <a href="/#doctors" className="hover:text-primary">
-                Doctor Timetables
+                {t("footer.doctors")}
               </a>
             </li>
             <li>
               <a href="/#tests" className="hover:text-primary">
-                Diagnostic Tests
+                {t("footer.tests")}
               </a>
             </li>
             <li>
               <Link to="/news" className="font-semibold text-primary hover:underline">
-                News & Company Posts
+                {t("footer.newsPosts")}
               </Link>
             </li>
           </ul>
         </div>
 
         <div>
-          <h3 className="text-sm font-bold tracking-wider uppercase">Working Hours</h3>
+          <h3 className="text-sm font-bold tracking-wider uppercase">{t("footer.workingHours")}</h3>
           <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
-            {contact.workingHours.map((item) => (
-              <li key={item.label} className="flex items-start gap-2">
+            {workingHours.map((item, idx) => (
+              <li key={idx} className="flex items-start gap-2">
                 <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div>
-                  <div className="font-medium text-foreground">{item.label}</div>
-                  <div>{item.value}</div>
+                  {item.label && <div className="font-medium text-foreground">{item.label}</div>}
+                  {item.value && <div>{item.value}</div>}
                 </div>
               </li>
             ))}
@@ -94,18 +109,21 @@ export function Footer() {
         </div>
 
         <div>
-          <h3 className="text-sm font-bold tracking-wider uppercase">Contact Desk</h3>
+          <h3 className="text-sm font-bold tracking-wider uppercase">{t("footer.contactDesk")}</h3>
           <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
             <li className="flex items-center gap-2">
               <Phone className="size-4 shrink-0 text-primary" />
-              <a href={`tel:${contact.emergencyHotline.replace(/\s+/g, "")}`} className="hover:text-primary">
-                {contact.emergencyHotline}
+              <a
+                href={`tel:${settings.emergency_hotline.replace(/\s+/g, "")}`}
+                className="hover:text-primary"
+              >
+                {settings.emergency_hotline}
               </a>
             </li>
             <li className="flex items-center gap-2">
               <Mail className="size-4 shrink-0 text-primary" />
-              <a href={`mailto:${contact.email}`} className="hover:text-primary">
-                {contact.email}
+              <a href={`mailto:${settings.email}`} className="hover:text-primary">
+                {settings.email}
               </a>
             </li>
             <li className="pt-1">
@@ -116,7 +134,7 @@ export function Footer() {
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-95"
               >
                 <WhatsAppIcon className="size-4" />
-                Chat on WhatsApp
+                {t("footer.chatWa")}
               </a>
             </li>
           </ul>
@@ -124,14 +142,16 @@ export function Footer() {
       </div>
 
       <div className="border-t border-border/60 py-5 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} {contact.name}. All rights reserved.
+        © {new Date().getFullYear()} {contact.name}. {t("footer.rights")}
       </div>
     </footer>
   );
 }
 
 export function FloatingWhatsApp() {
-  const defaultWa = `https://api.whatsapp.com/send?phone=${contact.whatsappNumber}&text=${encodeURIComponent(
+  const settings = useSiteSettings();
+  const cleanWa = settings.whatsapp_number.replace(/\D/g, "");
+  const defaultWa = `https://api.whatsapp.com/send?phone=${cleanWa}&text=${encodeURIComponent(
     "Hello Laksetha Diagnostic Service, I have an inquiry."
   )}`;
 
