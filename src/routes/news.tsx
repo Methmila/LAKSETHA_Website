@@ -7,6 +7,7 @@ import { Footer, FloatingWhatsApp } from "@/components/site/Footer";
 import { Header } from "@/components/site/Header";
 import { fallbackNewsPosts, type NewsItem } from "@/data/clinicData";
 import { fetchNewsPosts } from "@/lib/backendApi";
+import { useLanguage } from "@/lib/i18n";
 
 export const Route = createFileRoute("/news")({
   head: () => ({
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/news")({
 });
 
 function NewsPage() {
+  const { t } = useLanguage();
   const [posts, setPosts] = useState<NewsItem[]>(fallbackNewsPosts);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [query, setQuery] = useState("");
@@ -73,15 +75,12 @@ function NewsPage() {
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3.5 py-1 text-xs font-semibold text-primary">
             <Newspaper className="size-3.5" />
-            News, Health Articles & Photo Gallery
+            {t("news.badge")}
           </div>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Laksetha News & Community Updates
+            {t("news.title")}
           </h1>
-          <p className="mt-2 text-base text-muted-foreground">
-            Explore our latest announcements, specialist clinic updates, health awareness posts, and
-            facility photos.
-          </p>
+          <p className="mt-2 text-base text-muted-foreground">{t("news.subtitle")}</p>
         </div>
 
         {/* Filters */}
@@ -92,13 +91,13 @@ function NewsPage() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
                   selectedCategory === cat
                     ? "bg-primary text-primary-foreground"
                     : "border border-border bg-card text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {cat}
+                {cat === "All" ? t("news.all") : cat}
               </button>
             ))}
           </div>
@@ -107,7 +106,7 @@ function NewsPage() {
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search posts..."
+              placeholder={t("news.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="h-10 w-full rounded-xl border border-border bg-card pr-3 pl-9 text-sm"
@@ -115,7 +114,7 @@ function NewsPage() {
           </div>
         </div>
 
-        {/* Posts Grid */}
+        {/* Posts Grid (Post titles & summaries stay in English as entered) */}
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((post) => (
             <article
@@ -147,7 +146,7 @@ function NewsPage() {
                   {post.summary}
                 </p>
                 <span className="mt-4 inline-block text-xs font-semibold text-primary">
-                  Read full post →
+                  {t("news.readMore")}
                 </span>
               </div>
             </article>
@@ -156,12 +155,11 @@ function NewsPage() {
 
         {filtered.length === 0 && (
           <div className="mt-12 rounded-2xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
-            No news posts found matching your filter.
+            {t("news.empty")}
           </div>
         )}
       </main>
 
-      {/* Post Reader Modal */}
       {activePost && (
         <div
           onClick={() => setActivePost(null)}

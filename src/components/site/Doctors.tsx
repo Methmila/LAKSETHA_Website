@@ -3,6 +3,7 @@ import { Calendar, GraduationCap, MapPin, RotateCcw } from "lucide-react";
 
 import { DAYS, type Center, type Day, type Doctor } from "@/data/clinicData";
 import { formatSession } from "@/lib/clinic";
+import { useLanguage, type TranslationKey } from "@/lib/i18n";
 import { WhatsAppIcon } from "./icons";
 import { SectionHeading } from "./SectionHeading";
 
@@ -106,14 +107,14 @@ export function Doctors({
   onClear: () => void;
   onBook: (doctor: Doctor) => void;
 }) {
+  const { t } = useLanguage();
   const hasFilters = Boolean(centerId || specialty || day);
 
   return (
     <section id="doctors" className="border-b border-border/60 bg-background py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionHeading eyebrow="Specialist Channeling" title="Visiting Doctors & Timetables">
-          Filter by branch, medical specialty, or day of the week to check session hours and book
-          your appointment via WhatsApp.
+        <SectionHeading eyebrow={t("doctors.eyebrow")} title={t("doctors.title")}>
+          {t("doctors.subtitle")}
         </SectionHeading>
 
         {/* Filter Controls */}
@@ -125,7 +126,7 @@ export function Doctors({
               onChange={(e) => onCenterChange(e.target.value || undefined)}
               className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="">All channeling centers</option>
+              <option value="">{t("doctors.allCenters")}</option>
               {channelingCenters.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} — {c.city}
@@ -139,7 +140,7 @@ export function Doctors({
               onChange={(e) => onSpecialtyChange(e.target.value || undefined)}
               className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-medium text-foreground shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="">All specialties</option>
+              <option value="">{t("doctors.allSpecialties")}</option>
               {specialties.map((spec) => (
                 <option key={spec} value={spec}>
                   {spec}
@@ -151,7 +152,7 @@ export function Doctors({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="mb-2 block text-xs font-semibold text-muted-foreground">
-                Day of the Week
+                {t("doctors.dayLabel")}
               </span>
               <div className="flex flex-wrap gap-1.5">
                 <button
@@ -163,7 +164,7 @@ export function Doctors({
                       : "border border-border bg-background text-foreground hover:bg-secondary"
                   }`}
                 >
-                  All Days
+                  {t("doctors.allDays")}
                 </button>
                 {DAYS.map((d) => (
                   <button
@@ -176,7 +177,7 @@ export function Doctors({
                         : "border border-border bg-background text-foreground hover:bg-secondary"
                     }`}
                   >
-                    {d.label}
+                    {t(`day.${d.id}` as TranslationKey)}
                   </button>
                 ))}
               </div>
@@ -189,7 +190,7 @@ export function Doctors({
                 className="inline-flex cursor-pointer items-center gap-1.5 self-end rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
               >
                 <RotateCcw className="size-3.5" />
-                Reset Filters
+                {t("doctors.reset")}
               </button>
             )}
           </div>
@@ -197,10 +198,10 @@ export function Doctors({
 
         {/* Result Count */}
         <p className="mt-6 text-sm font-medium text-muted-foreground">
-          {doctors.length} {doctors.length === 1 ? "doctor" : "doctors"} found
+          {doctors.length} {doctors.length === 1 ? t("doctors.foundOne") : t("doctors.foundMany")}
         </p>
 
-        {/* Doctor Cards Grid */}
+        {/* Doctor Cards Grid (Doctor details remain in English as entered) */}
         {doctors.length > 0 ? (
           <div className="mt-4 grid gap-6 md:grid-cols-2">
             {doctors.map((doctor) => {
@@ -235,7 +236,6 @@ export function Doctors({
 
                     <hr className="my-4 border-border/70" />
 
-                    {/* Channeling Sessions */}
                     <div className="space-y-2.5">
                       {relevantSessions.length > 0 ? (
                         relevantSessions.map((session, idx) => {
@@ -262,7 +262,7 @@ export function Doctors({
                         })
                       ) : (
                         <div className="rounded-2xl bg-secondary/50 p-3 text-xs text-muted-foreground">
-                          Schedule to be announced. Inquire via WhatsApp for next session.
+                          {t("doctors.tba")}
                         </div>
                       )}
                     </div>
@@ -274,7 +274,7 @@ export function Doctors({
                     className="mt-5 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800"
                   >
                     <WhatsAppIcon className="size-4" />
-                    Book via WhatsApp
+                    {t("doctors.bookBtn")}
                   </button>
                 </article>
               );
@@ -282,15 +282,13 @@ export function Doctors({
           </div>
         ) : (
           <div className="mt-4 rounded-3xl border border-border bg-card p-10 text-center">
-            <p className="text-sm text-muted-foreground">
-              No doctors match the selected center, specialty, or day.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("doctors.empty")}</p>
             <button
               type="button"
               onClick={onClear}
               className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary/10 px-4 py-2 text-xs font-semibold text-primary hover:bg-primary/15"
             >
-              Show all doctors
+              {t("doctors.showAll")}
             </button>
           </div>
         )}

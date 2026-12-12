@@ -30,29 +30,6 @@ export function Tests({
           prescription on WhatsApp.
         </SectionHeading>
 
-        <div className="mt-8 overflow-hidden rounded-3xl bg-brand-gradient p-6 text-primary-foreground shadow-soft sm:p-8">
-          <div className="grid gap-5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
-            <span className="grid size-14 place-items-center rounded-2xl bg-primary-foreground/15">
-              <Home className="size-7" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <h3 className="text-2xl font-semibold">Home-Visit Blood Sample Collection</h3>
-              <p className="mt-1.5 max-w-2xl text-primary-foreground/85">
-                Ideal for elderly patients, children and busy families. A trained phlebotomist
-                comes to your home and your report is sent to you when it is ready.
-              </p>
-            </div>
-            <Button
-              size="lg"
-              variant="secondary"
-              className="h-12 bg-primary-foreground px-6 text-base text-primary-deep hover:bg-primary-foreground/90"
-              onClick={onHomeVisit}
-            >
-              Request a Home Visit
-            </Button>
-          </div>
-        </div>
-
         <ul className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {categories.map((category) => {
             const Icon = CATEGORY_ICONS[category.id] ?? FlaskConical;

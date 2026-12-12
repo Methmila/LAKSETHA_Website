@@ -16,34 +16,38 @@ import {
 } from "lucide-react";
 
 import labTechnologistImg from "@/assets/laksetha-lab-technologist.jpg";
-import { contact, fallbackNewsPosts, type NewsItem } from "@/data/clinicData";
+import { fallbackNewsPosts, type NewsItem } from "@/data/clinicData";
 import { fetchNewsPosts } from "@/lib/backendApi";
+import { useLanguage } from "@/lib/i18n";
 import { SectionHeading } from "./SectionHeading";
-
-const HIGHLIGHTS = [
-  {
-    icon: FlaskConical,
-    title: "Automated Precision Analyzers",
-    description: "Calibrated diagnostic equipment delivering high-accuracy pathology results.",
-  },
-  {
-    icon: Award,
-    title: "Qualified Medical Professionals",
-    description: "Experienced MLTs, phlebotomists, and visiting specialist consultants.",
-  },
-  {
-    icon: HeartPulse,
-    title: "Patient-First Convenience",
-    description: "Early morning collection hours, home visits, and instant WhatsApp reports.",
-  },
-];
+import { useSiteSettings } from "@/lib/siteSettings";
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const ROTATION_INTERVAL_MS = 60_000; // 1 minute
+const ROTATION_INTERVAL_MS = 60_000;
 
 export function About() {
+  const { t } = useLanguage();
+  const settings = useSiteSettings();
   const [spotlightItems, setSpotlightItems] = useState<NewsItem[]>(fallbackNewsPosts);
   const [activeIndex, setActiveIndex] = useState(0);
+
+  const highlights = [
+    {
+      icon: FlaskConical,
+      title: t("about.h1Title"),
+      description: t("about.h1Desc"),
+    },
+    {
+      icon: Award,
+      title: t("about.h2Title"),
+      description: t("about.h2Desc"),
+    },
+    {
+      icon: HeartPulse,
+      title: t("about.h3Title"),
+      description: t("about.h3Desc"),
+    },
+  ];
 
   useEffect(() => {
     let active = true;
@@ -74,15 +78,12 @@ export function About() {
         setSpotlightItems(recentOrPinned);
         setActiveIndex(0);
       })
-      .catch(() => {
-        // Keep fallback items if offline
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
 
-  // Auto-rotate every 1 minute
   useEffect(() => {
     if (spotlightItems.length <= 1) return;
     const timer = window.setInterval(() => {
@@ -111,28 +112,28 @@ export function About() {
     {
       name: "Facebook",
       handle: "@LaksethaDiagnostics",
-      href: contact.socialLinks.facebook,
+      href: settings.facebook_url,
       badge: "Community & Camps",
       color: "hover:border-blue-500/40 hover:bg-blue-500/5",
     },
     {
       name: "Instagram",
       handle: "@laksetha.lab",
-      href: contact.socialLinks.instagram,
+      href: settings.instagram_url,
       badge: "Health Tips & Photos",
       color: "hover:border-pink-500/40 hover:bg-pink-500/5",
     },
     {
       name: "YouTube",
       handle: "Laksetha Health TV",
-      href: contact.socialLinks.youtube,
+      href: settings.youtube_url,
       badge: "Doctor Talks",
       color: "hover:border-red-500/40 hover:bg-red-500/5",
     },
     {
       name: "TikTok",
       handle: "@laksethadiagnostics",
-      href: contact.socialLinks.tiktok,
+      href: settings.tiktok_url,
       badge: "Quick Wellness",
       color: "hover:border-teal-500/40 hover:bg-teal-500/5",
     },
@@ -169,20 +170,15 @@ export function About() {
   return (
     <section id="about" className="border-b border-border/60 bg-secondary/40 py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-16">
-        {/* 1. Company Overview Bento */}
+        {/* 1. Company Overview */}
         <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
           <div>
-            <SectionHeading eyebrow="About Laksetha" title="Modern Diagnostics Built on Trust">
-              Laksetha Diagnostic Service combines accredited laboratory standards with accessible
-              specialist doctor channeling so patients receive timely, accurate care.
+            <SectionHeading eyebrow={t("about.eyebrow")} title={t("about.title")}>
+              {t("about.subtitle")}
             </SectionHeading>
 
             <ul className="mt-6 space-y-3 text-sm text-foreground">
-              {[
-                "Strict daily internal & external laboratory quality assurance",
-                "Multiple sample collection points & specialist channeling centers",
-                "Direct WhatsApp report delivery & appointment confirmation",
-              ].map((point) => (
+              {[t("about.point1"), t("about.point2"), t("about.point3")].map((point) => (
                 <li key={point} className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
                   <span>{point}</span>
@@ -192,7 +188,7 @@ export function About() {
           </div>
 
           <div className="grid gap-4">
-            {HIGHLIGHTS.map(({ icon: Icon, title, description }) => (
+            {highlights.map(({ icon: Icon, title, description }) => (
               <div
                 key={title}
                 className="flex items-start gap-4 rounded-2xl border border-border bg-card p-5 shadow-xs transition-all hover:shadow-card"
@@ -209,17 +205,15 @@ export function About() {
           </div>
         </div>
 
-        {/* 2. Auto-Rotating Center-Focus News & Photo Spotlight */}
+        {/* 2. Auto-Rotating News Spotlight (Posts stay in English as entered) */}
         <div className="rounded-3xl border border-border bg-card p-6 shadow-soft sm:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-primary uppercase">
                 <Camera className="size-4" />
-                Latest Weekly Highlights & Pinned Updates
+                {t("spotlight.eyebrow")}
               </div>
-              <h3 className="mt-1 text-2xl font-bold text-foreground">
-                Inside Laksetha & Community News
-              </h3>
+              <h3 className="mt-1 text-2xl font-bold text-foreground">{t("spotlight.title")}</h3>
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -249,7 +243,7 @@ export function About() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/15"
               >
                 <Newspaper className="size-4" />
-                All News
+                {t("spotlight.allNews")}
                 <ArrowUpRight className="size-4" />
               </Link>
             </div>
@@ -266,13 +260,11 @@ export function About() {
                       : "mx-auto max-w-2xl"
                 }
               >
-                {/* Left Blurred Card (when 3 or more items) */}
                 {count >= 3 &&
                   prevIndex >= 0 &&
                   spotlightItems[prevIndex] &&
                   renderBlurredSideCard(spotlightItems[prevIndex], goPrev, "Show previous news")}
 
-                {/* Center Enlarged & Sharp Active Card */}
                 <Link
                   key={activeItem.id}
                   to="/news"
@@ -291,7 +283,7 @@ export function About() {
                       {activeItem.isPinned && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/95 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
                           <Pin className="size-3" />
-                          Pinned
+                          {t("spotlight.pinned")}
                         </span>
                       )}
                     </div>
@@ -305,7 +297,7 @@ export function About() {
                       </span>
                       {count > 1 && (
                         <span>
-                          {safeIndex + 1} of {count} · Switches every 1 min
+                          {safeIndex + 1} / {count} · {t("spotlight.switchesEvery")}
                         </span>
                       )}
                     </div>
@@ -317,20 +309,18 @@ export function About() {
                       {activeItem.summary}
                     </p>
                     <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                      Read full story & view gallery
+                      {t("spotlight.readMore")}
                       <ArrowUpRight className="size-3.5" />
                     </div>
                   </div>
                 </Link>
 
-                {/* Right Blurred Card (when 2 or more items) */}
                 {count >= 2 &&
                   nextIndex >= 0 &&
                   spotlightItems[nextIndex] &&
                   renderBlurredSideCard(spotlightItems[nextIndex], goNext, "Show next news")}
               </div>
 
-              {/* Slide Dot Indicators */}
               {count > 1 && (
                 <div className="mt-6 flex items-center justify-center gap-2">
                   {spotlightItems.map((item, idx) => (
@@ -351,35 +341,29 @@ export function About() {
             </div>
           ) : (
             <div className="mt-6 rounded-2xl border border-border bg-background p-8 text-center">
-              <p className="text-sm text-muted-foreground">
-                No new or pinned announcements this week.
-              </p>
+              <p className="text-sm text-muted-foreground">{t("spotlight.empty")}</p>
               <Link
                 to="/news"
                 className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
               >
-                Browse past posts in News Archive
+                {t("spotlight.archive")}
                 <ArrowUpRight className="size-4" />
               </Link>
             </div>
           )}
         </div>
 
-        {/* 3. Official Social Media Channels */}
+        {/* 3. Social Media */}
         <div className="rounded-3xl border border-border bg-card p-6 shadow-xs sm:p-8">
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-primary uppercase">
                 <Share2 className="size-4" />
-                Connect With Us Online
+                {t("social.eyebrow")}
               </div>
-              <h3 className="mt-1 text-xl font-bold text-foreground">
-                Follow Laksetha Diagnostic Service on Social Media
-              </h3>
+              <h3 className="mt-1 text-xl font-bold text-foreground">{t("social.title")}</h3>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Stay updated on health awareness camps, new specialist visits & wellness tips.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("social.subtitle")}</p>
           </div>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
