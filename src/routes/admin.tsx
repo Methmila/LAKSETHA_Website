@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import {
+  archiveExpiredCompletedBookings,
   deleteCenter,
   deleteDiagnosticTest,
   deleteDoctor,
@@ -47,6 +48,12 @@ export const Route = createFileRoute('/admin')({
 });
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+type BookingWithMeta = Booking & {
+  completed_at?: string | null;
+  is_archived?: boolean;
+};
 
 const EMPTY_CENTER = {
   name: '',
@@ -91,6 +98,47 @@ const EMPTY_POST = {
   is_pinned: false,
 };
 
+function parseLocalDate(dateStr?: string | null): Date | null {
+  if (!dateStr) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const parts = dateStr.split('-').map(Number);
+    const y = parts[0];
+    const m = parts[1];
+    const d = parts[2];
+    if (y !== undefined && m !== undefined && d !== undefined) {
+      return new Date(y, m - 1, d);
+    }
+  }
+  const parsed = new Date(dateStr);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function startOfLocalDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+}
+
+function isSameLocalDay(d: Date, target: Date): boolean {
+  return startOfLocalDay(d).getTime() === startOfLocalDay(target).getTime();
+}
+
+function isYesterdayLocal(d: Date, now: Date): boolean {
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  return isSameLocalDay(d, yesterday);
+}
+
+function isInCurrentWeek(d: Date, now: Date): boolean {
+  const dayOfWeek = now.getDay(); // 0 = Sun, 1 = Mon ...
+  const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMonday, 0, 0, 0, 0);
+  const nextMonday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7, 0, 0, 0, 0);
+  const t = startOfLocalDay(d).getTime();
+  return t >= monday.getTime() && t < nextMonday.getTime();
+}
+
+function isInCurrentMonth(d: Date, now: Date): boolean {
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+}
+
 function AdminDashboardPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -99,7 +147,7 @@ function AdminDashboardPage() {
   const [authError, setAuthError] = useState('');
 
   const [tab, setTab] = useState<'bookings' | 'doctors' | 'centers' | 'tests' | 'news' | 'settings'>('doctors');
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<BookingWithMeta[]>([]);
   const [centers, setCenters] = useState<Center[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [tests, setTests] = useState<DiagnosticTest[]>([]);
@@ -111,7 +159,15 @@ function AdminDashboardPage() {
   const [uploadingDocImg, setUploadingDocImg] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Edit IDs (null = creating new, string = editing existing record)
+  // Booking summary & table filters
+  const [statsPeriod, setStatsPeriod] = useState<'today' | 'week' | 'month' | 'all'>('all');
+  const [tableDateFilter, setTableDateFilter] = useState<'all' | 'today' | 'yesterday' | 'week'>('all');
+  const [tableDateField, setTableDateField] = useState<'created_at' | 'preferred_date'>('created_at');
+  const [tableStatusFilter, setTableStatusFilter] = useState<'all' | BookingStatus>('all');
+  const [bookingSearch, setBookingSearch] = useState('');
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  // Edit IDs
   const [editingCenterId, setEditingCenterId] = useState<string | null>(null);
   const [editingDoctorId, setEditingDoctorId] = useState<string | null>(null);
   const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
@@ -150,6 +206,7 @@ function AdminDashboardPage() {
   async function loadAllData() {
     setLoading(true);
     try {
+      await archiveExpiredCompletedBookings().catch(() => {});
       const [b, c, d, t, n, s] = await Promise.all([
         fetchAllBookings(),
         fetchCenters(),
@@ -158,12 +215,13 @@ function AdminDashboardPage() {
         fetchNewsPosts(),
         fetchSiteSettings(),
       ]);
-      setBookings(b);
+      setBookings(b as BookingWithMeta[]);
       setCenters(c);
       setDoctors(d);
       setTests(t);
       setNewsPosts(n);
       setSiteForm(s);
+      setNowTick(Date.now());
     } catch (err: any) {
       setFeedback({ type: 'error', text: err.message || 'Failed to load data from Supabase.' });
     } finally {
@@ -174,6 +232,94 @@ function AdminDashboardPage() {
   useEffect(() => {
     if (authenticated) loadAllData();
   }, [authenticated]);
+
+  // Auto-archive completed bookings older than 1 hour every 30 seconds
+  useEffect(() => {
+    if (!authenticated) return;
+    const interval = window.setInterval(async () => {
+      const now = Date.now();
+      setNowTick(now);
+      const hasExpired = bookings.some((b) => {
+        if (b.is_archived || b.status !== 'completed') return false;
+        const completedMs = new Date(b.completed_at || b.created_at).getTime();
+        return !Number.isNaN(completedMs) && now - completedMs >= ONE_HOUR_MS;
+      });
+      if (hasExpired) {
+        await archiveExpiredCompletedBookings().catch(() => {});
+        const updated = await fetchAllBookings().catch(() => null);
+        if (updated) setBookings(updated as BookingWithMeta[]);
+      }
+    }, 30_000);
+
+    return () => window.clearInterval(interval);
+  }, [authenticated, bookings]);
+
+  // Top summary counts (includes archived completed bookings so the count stays preserved)
+  const bookingStats = useMemo(() => {
+    const now = new Date(nowTick);
+
+    const todayTotal = bookings.filter((b) => {
+      const d = parseLocalDate(b.created_at);
+      return d ? isSameLocalDay(d, now) : false;
+    }).length;
+
+    const scoped = bookings.filter((b) => {
+      if (statsPeriod === 'all') return true;
+      const d = parseLocalDate(b.created_at);
+      if (!d) return false;
+      if (statsPeriod === 'today') return isSameLocalDay(d, now);
+      if (statsPeriod === 'week') return isInCurrentWeek(d, now);
+      if (statsPeriod === 'month') return isInCurrentMonth(d, now);
+      return true;
+    });
+
+    return {
+      total: scoped.length,
+      todayTotal,
+      pending: scoped.filter((b) => b.status === 'pending').length,
+      confirmed: scoped.filter((b) => b.status === 'confirmed').length,
+      completed: scoped.filter((b) => b.status === 'completed').length,
+      cancelled: scoped.filter((b) => b.status === 'cancelled').length,
+    };
+  }, [bookings, statsPeriod, nowTick]);
+
+  // Active bookings for table (hides completed bookings older than 1 hour)
+  const filteredTableBookings = useMemo(() => {
+    const now = new Date(nowTick);
+    const q = bookingSearch.trim().toLowerCase();
+
+    return bookings.filter((b) => {
+      if (b.is_archived) return false;
+      if (b.status === 'completed') {
+        const completedMs = new Date(b.completed_at || b.created_at).getTime();
+        if (!Number.isNaN(completedMs) && nowTick - completedMs >= ONE_HOUR_MS) {
+          return false;
+        }
+      }
+
+      if (tableStatusFilter !== 'all' && b.status !== tableStatusFilter) {
+        return false;
+      }
+
+      if (tableDateFilter !== 'all') {
+        const rawDate = tableDateField === 'created_at' ? b.created_at : b.preferred_date;
+        const d = parseLocalDate(rawDate);
+        if (!d) return false;
+        if (tableDateFilter === 'today' && !isSameLocalDay(d, now)) return false;
+        if (tableDateFilter === 'yesterday' && !isYesterdayLocal(d, now)) return false;
+        if (tableDateFilter === 'week' && !isInCurrentWeek(d, now)) return false;
+      }
+
+      if (q) {
+        const matchRef = b.reference_code.toLowerCase().includes(q);
+        const matchName = b.patient_name.toLowerCase().includes(q);
+        const matchPhone = (b.patient_phone || '').toLowerCase().includes(q);
+        if (!matchRef && !matchName && !matchPhone) return false;
+      }
+
+      return true;
+    });
+  }, [bookings, tableDateFilter, tableDateField, tableStatusFilter, bookingSearch, nowTick]);
 
   async function runAction(action: () => Promise<void>, successMessage: string) {
     setSaving(true);
@@ -256,7 +402,7 @@ function AdminDashboardPage() {
       <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Laksetha Admin Dashboard</h1>
-          <p className="text-xs text-slate-500">Manage Channeling Schedules, Centers & Inquiries</p>
+          <p className="text-xs text-slate-500">Manage Channeling Schedules, Centers &amp; Inquiries</p>
         </div>
         <div className="flex items-center gap-3">
           <a href="/" className="text-sm text-teal-700 hover:underline">
@@ -715,7 +861,7 @@ function AdminDashboardPage() {
                   }
                   className="border rounded-lg px-3 py-2 text-sm bg-white"
                 >
-                  <option value="both">Channeling & Lab</option>
+                  <option value="both">Channeling &amp; Lab</option>
                   <option value="channeling">Channeling Center</option>
                   <option value="collection">Blood Collection Point</option>
                 </select>
@@ -1178,7 +1324,73 @@ function AdminDashboardPage() {
 
         {/* BOOKINGS TAB */}
         {tab === 'bookings' && (
-          <div className="space-y-4">
+          <div className="space-y-5">
+            {/* 1. Booking Analytics Summary Bar */}
+            <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold text-slate-900">Booking Summary</h2>
+                  <p className="text-xs text-slate-500">
+                    Completed bookings auto-remove from the table after 1 hour while keeping their total count here.
+                  </p>
+                </div>
+
+                {/* Summary Period Filter */}
+                <div className="inline-flex rounded-lg bg-slate-100 p-1 self-start">
+                  {(
+                    [
+                      { id: 'today', label: 'This Day' },
+                      { id: 'week', label: 'This Week' },
+                      { id: 'month', label: 'This Month' },
+                      { id: 'all', label: 'All Time' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setStatsPeriod(item.id)}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                        statsPeriod === item.id
+                          ? 'bg-teal-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 6 Summary Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="text-xs font-medium text-slate-500">Total Bookings</div>
+                  <div className="mt-1 text-2xl font-bold text-slate-900">{bookingStats.total}</div>
+                </div>
+                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3.5">
+                  <div className="text-xs font-medium text-teal-800">Today Total</div>
+                  <div className="mt-1 text-2xl font-bold text-teal-900">{bookingStats.todayTotal}</div>
+                </div>
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+                  <div className="text-xs font-medium text-amber-800">Pending</div>
+                  <div className="mt-1 text-2xl font-bold text-amber-900">{bookingStats.pending}</div>
+                </div>
+                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
+                  <div className="text-xs font-medium text-blue-800">Confirmed</div>
+                  <div className="mt-1 text-2xl font-bold text-blue-900">{bookingStats.confirmed}</div>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                  <div className="text-xs font-medium text-emerald-800">Completed</div>
+                  <div className="mt-1 text-2xl font-bold text-emerald-900">{bookingStats.completed}</div>
+                </div>
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+                  <div className="text-xs font-medium text-rose-800">Cancelled</div>
+                  <div className="mt-1 text-2xl font-bold text-rose-900">{bookingStats.cancelled}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Edit Booking Form (Shown when Edit is clicked) */}
             {editingBooking && (
               <form
                 onSubmit={(e) => {
@@ -1244,7 +1456,7 @@ function AdminDashboardPage() {
                   >
                     <option value="pending">Pending</option>
                     <option value="confirmed">Confirmed</option>
-                    <option value="completed">Completed</option>
+                    <option value="completed">Completed (Auto-deletes in 1h)</option>
                     <option value="cancelled">Cancelled</option>
                   </select>
                 </div>
@@ -1275,6 +1487,69 @@ function AdminDashboardPage() {
               </form>
             )}
 
+            {/* 3. Bookings Table Filters (Today, Yesterday, This Week + Status + Search) */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { id: 'all', label: 'All Active' },
+                    { id: 'today', label: 'Today' },
+                    { id: 'yesterday', label: 'Yesterday' },
+                    { id: 'week', label: 'In This Week' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTableDateFilter(item.id)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                      tableDateFilter === item.id
+                        ? 'bg-teal-600 text-white border-teal-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+
+                <select
+                  aria-label="Date field to filter by"
+                  value={tableDateField}
+                  onChange={(e) =>
+                    setTableDateField(e.target.value as 'created_at' | 'preferred_date')
+                  }
+                  className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700"
+                >
+                  <option value="created_at">By Booked Date</option>
+                  <option value="preferred_date">By Appointment Date</option>
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Filter by status"
+                  value={tableStatusFilter}
+                  onChange={(e) => setTableStatusFilter(e.target.value as 'all' | BookingStatus)}
+                  className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-700"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+
+                <input
+                  type="text"
+                  placeholder="Search Ref ID or Patient..."
+                  value={bookingSearch}
+                  onChange={(e) => setBookingSearch(e.target.value)}
+                  className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs w-48"
+                />
+              </div>
+            </div>
+
+            {/* 4. Bookings Data Table */}
             <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-50 text-slate-600 border-b">
@@ -1283,75 +1558,98 @@ function AdminDashboardPage() {
                     <th className="p-3">Patient</th>
                     <th className="p-3">Type</th>
                     <th className="p-3">Details</th>
-                    <th className="p-3">Date</th>
+                    <th className="p-3">Appt. Date</th>
                     <th className="p-3">Status</th>
                     <th className="p-3">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {bookings.map((b) => (
-                    <tr key={b.id}>
-                      <td className="p-3 font-mono font-semibold text-teal-700">
-                        {b.reference_code}
-                      </td>
-                      <td className="p-3">
-                        <div className="font-medium">{b.patient_name}</div>
-                        <div className="text-xs text-slate-500">{b.patient_phone || '—'}</div>
-                      </td>
-                      <td className="p-3 capitalize">{b.booking_type}</td>
-                      <td className="p-3">
-                        {b.is_home_visit ? 'Home Visit' : b.center?.name || '—'}
-                        <div className="text-xs text-slate-500">
-                          {b.doctor ? `${b.doctor.name} (${b.doctor.specialty})` : b.test?.name || ''}
-                        </div>
-                        {b.notes && (
-                          <div className="text-xs text-amber-700 mt-0.5">Note: {b.notes}</div>
-                        )}
-                      </td>
-                      <td className="p-3">{b.preferred_date}</td>
-                      <td className="p-3">
-                        <select
-                          value={b.status}
-                          onChange={(e) =>
-                            runAction(
-                              () => updateBookingStatus(b.id, e.target.value as BookingStatus),
-                              'Booking status updated.'
-                            )
-                          }
-                          className="border rounded px-2 py-1 text-xs bg-white"
-                        >
-                          <option value="pending">Pending</option>
-                          <option value="confirmed">Confirmed</option>
-                          <option value="completed">Completed</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
-                      </td>
-                      <td className="p-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingBooking({
-                              id: b.id,
-                              reference_code: b.reference_code,
-                              patient_name: b.patient_name,
-                              patient_phone: b.patient_phone || '',
-                              preferred_date: b.preferred_date,
-                              notes: b.notes || '',
-                              status: b.status,
-                            });
-                            scrollToTop();
-                          }}
-                          className="text-xs font-medium text-teal-700 hover:underline"
-                        >
-                          Edit
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {bookings.length === 0 && (
+                  {filteredTableBookings.map((b) => {
+                    let minsLeft: number | null = null;
+                    if (b.status === 'completed') {
+                      const completedMs = new Date(b.completed_at || b.created_at).getTime();
+                      if (!Number.isNaN(completedMs)) {
+                        minsLeft = Math.max(
+                          1,
+                          Math.ceil((ONE_HOUR_MS - (nowTick - completedMs)) / 60_000),
+                        );
+                      }
+                    }
+
+                    return (
+                      <tr key={b.id}>
+                        <td className="p-3 font-mono font-semibold text-teal-700">
+                          <div>{b.reference_code}</div>
+                          <div className="text-[11px] font-sans font-normal text-slate-400">
+                            {new Date(b.created_at).toLocaleDateString()}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <div className="font-medium">{b.patient_name}</div>
+                          <div className="text-xs text-slate-500">{b.patient_phone || '—'}</div>
+                        </td>
+                        <td className="p-3 capitalize">{b.booking_type}</td>
+                        <td className="p-3">
+                          {b.is_home_visit ? 'Home Visit' : b.center?.name || '—'}
+                          <div className="text-xs text-slate-500">
+                            {b.doctor ? `${b.doctor.name} (${b.doctor.specialty})` : b.test?.name || ''}
+                          </div>
+                          {b.notes && (
+                            <div className="text-xs text-amber-700 mt-0.5">Note: {b.notes}</div>
+                          )}
+                        </td>
+                        <td className="p-3">{b.preferred_date}</td>
+                        <td className="p-3">
+                          <select
+                            value={b.status}
+                            onChange={(e) =>
+                              runAction(
+                                () => updateBookingStatus(b.id, e.target.value as BookingStatus),
+                                e.target.value === 'completed'
+                                  ? 'Marked Completed (will auto-remove from table in 1 hour).'
+                                  : 'Booking status updated.'
+                              )
+                            }
+                            className="border rounded px-2 py-1 text-xs bg-white"
+                          >
+                            <option value="pending">Pending</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                          </select>
+                          {minsLeft !== null && (
+                            <div className="mt-1 text-[11px] font-medium text-emerald-700">
+                              Auto-deletes in {minsLeft}m
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingBooking({
+                                id: b.id,
+                                reference_code: b.reference_code,
+                                patient_name: b.patient_name,
+                                patient_phone: b.patient_phone || '',
+                                preferred_date: b.preferred_date,
+                                notes: b.notes || '',
+                                status: b.status,
+                              });
+                              scrollToTop();
+                            }}
+                            className="text-xs font-medium text-teal-700 hover:underline"
+                          >
+                            Edit
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredTableBookings.length === 0 && (
                     <tr>
                       <td colSpan={7} className="p-6 text-center text-slate-400">
-                        No patient bookings yet.
+                        No bookings match the selected filter.
                       </td>
                     </tr>
                   )}
@@ -1375,14 +1673,13 @@ function AdminDashboardPage() {
           >
             <div>
               <h2 className="text-lg font-semibold text-slate-900">
-                Common Contact Details, Opening Hours & Social Links
+                Common Contact Details, Opening Hours &amp; Social Links
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 These details appear in the Header &quot;Call Me&quot; button, Footer Contact Desk, and default WhatsApp inquiry button.
               </p>
             </div>
 
-            {/* Common Contact Numbers */}
             <div className="space-y-3">
               <h3 className="text-sm font-semibold text-teal-800 border-b pb-1">
                 1. Common Contact &amp; Inquiry Desk
@@ -1432,7 +1729,6 @@ function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* Footer Working Hours */}
             <div className="space-y-3">
               <h3 className="text-sm font-semibold text-teal-800 border-b pb-1">
                 2. Footer Opening Hours (Leave Row 2 blank for single Monday–Sunday schedule)
@@ -1493,7 +1789,6 @@ function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* Social Media URLs */}
             <div className="space-y-3">
               <h3 className="text-sm font-semibold text-teal-800 border-b pb-1">
                 3. Social Media Links

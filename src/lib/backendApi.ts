@@ -175,13 +175,41 @@ export async function fetchAllBookings(): Promise<Booking[]> {
 }
 
 export async function updateBookingStatus(id: string, status: BookingStatus) {
-  const { error } = await supabase.from('bookings').update({ status }).eq('id', id);
+  const updates: Record<string, any> = {
+    status,
+    completed_at: status === 'completed' ? new Date().toISOString() : null,
+    is_archived: false,
+  };
+  const { error } = await supabase.from('bookings').update(updates).eq('id', id);
   if (error) throw error;
 }
 
-export async function updateBooking(id: string, updates: Partial<Booking>) {
-  const { error } = await supabase.from('bookings').update(updates).eq('id', id);
+export async function updateBooking(id: string, updates: Partial<Booking> & Record<string, any>) {
+  const payload: Record<string, any> = { ...updates };
+  if (updates.status) {
+    payload['completed_at'] = updates.status === 'completed' ? new Date().toISOString() : null;
+    payload['is_archived'] = false;
+  }
+  const { error } = await supabase.from('bookings').update(payload).eq('id', id);
   if (error) throw error;
+}
+export async function archiveExpiredCompletedBookings() {
+  const oneHourAgoIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
+  await supabase
+    .from('bookings')
+    .update({ is_archived: true })
+    .eq('status', 'completed')
+    .eq('is_archived', false)
+    .lt('completed_at', oneHourAgoIso);
+
+  await supabase
+    .from('bookings')
+    .update({ is_archived: true })
+    .eq('status', 'completed')
+    .eq('is_archived', false)
+    .is('completed_at', null)
+    .lt('created_at', oneHourAgoIso);
 }
 
 export async function saveCenter(center: Partial<Center>) {
