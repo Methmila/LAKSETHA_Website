@@ -45,7 +45,7 @@ export function buildTestMessage(details: {
     contact.name,
     "",
     `Patient name: ${details.patientName}`,
-    `Center / Home visit: ${details.location}`,
+    `Center : ${details.location}`,
     `Required test: ${details.testName}`,
     `Preferred date: ${details.date}`,
     "",

@@ -178,7 +178,7 @@ export function Booking({
       setLastRefCode(referenceCode);
       window.open(liveWaUrl, "_blank", "noopener,noreferrer");
     } catch {
-      const fallbackPhone = settings.whatsapp_number.replace(/\D/g, "");
+      const fallbackPhone = settings.whatsapp_number.replace(/\D/g, "") || "94712999988";
       window.open(
         `https://api.whatsapp.com/send?phone=${fallbackPhone}&text=${encodeURIComponent(message)}`,
         "_blank",

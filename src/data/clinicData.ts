@@ -3,7 +3,7 @@
  *
  * To update the site, edit the lists below:
  *   - `contact`         main hotline, WhatsApp number, email and working hours
- *   - `centers`         branches (channeling centers and blood collection points)
+ *   - `centers`         branches (channeling centers, diagnostic labs and blood collection points)
  *   - `doctors`         visiting doctors and their channeling timetables
  *   - `testCategories`  diagnostic tests, grouped by category
  *
@@ -11,7 +11,7 @@
  * are all built from this data.
  */
 
-export type CenterType = "channeling" | "collection";
+export type CenterType = "channeling" | "collection" | "both" | "diagnostic";
 
 export type Day =
   | "monday"
@@ -33,15 +33,16 @@ export const DAYS: { id: Day; label: string; short: string }[] = [
 ];
 
 export const CENTER_TYPE_LABELS: Record<CenterType, string> = {
+  both: "Channeling & Lab",
   channeling: "Channeling Center",
   collection: "Blood Collection Point",
+  diagnostic: "Diagnostic Lab",
 };
 
 /* -------------------------------------------------------------------------- */
 /* Contact details                                                            */
 /* -------------------------------------------------------------------------- */
 
-// 1. Replace the `contact` object with this (update URLs with real company links):
 export const contact = {
   name: "Laksetha Diagnostic Service",
   /** WhatsApp number in international format, digits only (no +, spaces or leading 0). */
@@ -59,6 +60,7 @@ export const contact = {
     tiktok: "https://tiktok.com",
   },
 };
+
 /* -------------------------------------------------------------------------- */
 /* Centers & collection points                                                */
 /* -------------------------------------------------------------------------- */

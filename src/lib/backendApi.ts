@@ -93,14 +93,15 @@ export async function submitBookingAndGetWhatsAppUrl(input: CreateBookingInput):
   whatsappUrl: string;
 }> {
   const referenceCode = generateReferenceCode();
+  const isHomeVisit = Boolean(input.is_home_visit);
 
   const { error } = await supabase.from('bookings').insert({
     reference_code: referenceCode,
     booking_type: input.booking_type,
     patient_name: input.patient_name.trim(),
     patient_phone: input.patient_phone?.trim() || null,
-    center_id: input.is_home_visit ? null : input.center_id || null,
-    is_home_visit: Boolean(input.is_home_visit),
+    center_id: isHomeVisit ? null : input.center_id || null,
+    is_home_visit: isHomeVisit,
     doctor_id: input.booking_type === 'channeling' ? input.doctor_id || null : null,
     test_id: input.booking_type === 'test' ? input.test_id || null : null,
     preferred_date: input.preferred_date,
@@ -112,7 +113,7 @@ export async function submitBookingAndGetWhatsAppUrl(input: CreateBookingInput):
   const targetNumber =
     normalizeWhatsAppNumber(input.center_whatsapp) ||
     normalizeWhatsAppNumber(import.meta.env['VITE_DEFAULT_WHATSAPP'] as string) ||
-    '94787002878';
+    '94712999988';
 
   const lines = [
     `*Laksetha Diagnostic Service - New Request*`,
@@ -120,11 +121,9 @@ export async function submitBookingAndGetWhatsAppUrl(input: CreateBookingInput):
     `Type: ${input.booking_type === 'channeling' ? 'Doctor Channeling' : 'Diagnostic / Blood Test'}`,
     `Patient: ${input.patient_name}`,
     input.patient_phone ? `Phone: ${input.patient_phone}` : null,
-    input.is_home_visit
+    isHomeVisit
       ? `Location: Home Visit Blood Collection`
-      : input.center_name
-        ? `Center: ${input.center_name}`
-        : null,
+      : input.center_name ? `Center: ${input.center_name}` : null,
     input.doctor_name ? `Doctor: ${input.doctor_name}` : null,
     input.test_name ? `Test: ${input.test_name}` : null,
     `Preferred Date: ${input.preferred_date}`,
@@ -193,6 +192,7 @@ export async function updateBooking(id: string, updates: Partial<Booking> & Reco
   const { error } = await supabase.from('bookings').update(payload).eq('id', id);
   if (error) throw error;
 }
+
 export async function archiveExpiredCompletedBookings() {
   const oneHourAgoIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 

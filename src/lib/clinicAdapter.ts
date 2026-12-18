@@ -8,6 +8,7 @@ import {
   doctors as fallbackDoctors,
   testCategories as fallbackTestCategories,
   type Center,
+  type CenterType,
   type Day,
   type Doctor,
   type DoctorSession,
@@ -23,6 +24,13 @@ const VALID_DAYS = new Set<Day>([
   'saturday',
   'sunday',
 ]);
+
+function normalizeCenterType(type?: string | null): CenterType {
+  if (type === 'both') return 'both';
+  if (type === 'collection') return 'collection';
+  if (type === 'diagnostic') return 'diagnostic';
+  return 'channeling';
+}
 
 export interface LiveClinicData {
   centers: Center[];
@@ -45,7 +53,7 @@ export async function loadLiveClinicData(): Promise<LiveClinicData> {
       .map((c) => ({
         id: c.id,
         name: c.name,
-        type: c.type === 'collection' ? 'collection' : 'channeling',
+        type: normalizeCenterType(c.type),
         city: c.city,
         address: c.address,
         hours: c.open_hours,
