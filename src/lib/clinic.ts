@@ -16,16 +16,26 @@ export function getSpecialties(list: Doctor[]): string[] {
 }
 
 export function channelingCenters(list: Center[]): Center[] {
-  return list.filter((c) => c.type === "channeling");
+  return list.filter((c) => c.type === "channeling" || c.type === "both");
+}
+
+export function diagnosticCenters(list: Center[]): Center[] {
+  return list.filter((c) => c.type === "diagnostic" || c.type === "both");
 }
 
 export function filterCenters(
   list: Center[],
   filters: { type?: CenterType | undefined; city?: string | undefined },
 ): Center[] {
-  return list.filter(
-    (c) => (!filters.type || c.type === filters.type) && (!filters.city || c.city === filters.city),
-  );
+  return list.filter((c) => {
+    const matchType =
+      !filters.type ||
+      c.type === filters.type ||
+      (filters.type === "channeling" && c.type === "both") ||
+      (filters.type === "diagnostic" && c.type === "both");
+    const matchCity = !filters.city || c.city === filters.city;
+    return matchType && matchCity;
+  });
 }
 
 /** Doctors who hold at least one session at the given center. */

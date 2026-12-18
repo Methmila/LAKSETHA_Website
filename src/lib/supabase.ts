@@ -9,7 +9,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createClient(supabaseUrl || '', supabaseAnonKey || '');
 
-export type CenterType = 'channeling' | 'collection' | 'both';
+export type CenterType = 'channeling' | 'collection' | 'both' | 'diagnostic';
 export type BookingType = 'channeling' | 'test';
 export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
 export type DoctorGender = 'male' | 'female';

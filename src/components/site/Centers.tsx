@@ -9,6 +9,7 @@ import { FilterSelect, Pill, SectionHeading } from "./SectionHeading";
 const TYPE_FILTERS: { value: CenterType | undefined; label: string }[] = [
   { value: undefined, label: "All" },
   { value: "channeling", label: "Channeling Centers" },
+  { value: "diagnostic", label: "Diagnostic Lab" },
   { value: "collection", label: "Blood Collection Points" },
 ];
 
@@ -35,8 +36,8 @@ export function Centers({
     <section id="centers" className="bg-secondary py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading eyebrow="Locations" title="Our Centers & Collection Points">
-          Visit a channeling center to see a specialist, or drop in to a collection point to give
-          a blood sample.
+          Visit a channeling center to see a specialist, or drop in to a diagnostic lab or
+          collection point for blood testing.
         </SectionHeading>
 
         <div className="mt-8 grid gap-4 rounded-2xl border border-border bg-background p-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
@@ -89,9 +90,11 @@ export function Centers({
                   <span
                     className={
                       "rounded-full px-2.5 py-1 text-xs font-semibold " +
-                      (center.type === "channeling"
+                      (center.type === "channeling" || center.type === "both"
                         ? "bg-primary text-primary-foreground"
-                        : "bg-accent text-accent-foreground")
+                        : center.type === "diagnostic"
+                          ? "bg-primary/15 text-primary"
+                          : "bg-accent text-accent-foreground")
                     }
                   >
                     {CENTER_TYPE_LABELS[center.type]}
@@ -131,41 +134,41 @@ export function Centers({
                   </div>
                 </dl>
 
-               <div className="mt-6 grid gap-2 pt-1 sm:grid-cols-2 md:mt-auto md:pt-6">
-                <Button asChild variant="outline">
-                  <a href={center.mapsUrl} target="_blank" rel="noopener noreferrer">
-                    <Navigation className="shrink-0" />
-                    <span className="md:hidden">View on Google Maps</span>
-                    <span className="hidden md:inline">View on Maps</span>
-                  </a>
-                </Button>
-
-                <Button asChild variant="whatsapp">
-                  <a
-                    href={whatsappUrl(
-                      centerInquiryMessage(center.name, center.city),
-                      center.whatsappNumber,
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <WhatsAppIcon className="shrink-0" />
-                    <span className="md:hidden">Chat on WhatsApp</span>
-                    <span className="hidden md:inline">Contact Us</span>
-                  </a>
-                </Button>
-
-                {center.type === "channeling" ? (
-                  <Button
-                    variant="soft"
-                    className="sm:col-span-2"
-                    onClick={() => onViewDoctors(center.id)}
-                  >
-                    <Stethoscope className="shrink-0" />
-                    View Visiting Doctors
+                <div className="mt-6 grid gap-2 pt-1 sm:grid-cols-2 md:mt-auto md:pt-6">
+                  <Button asChild variant="outline">
+                    <a href={center.mapsUrl} target="_blank" rel="noopener noreferrer">
+                      <Navigation className="shrink-0" />
+                      <span className="md:hidden">View on Google Maps</span>
+                      <span className="hidden md:inline">View on Maps</span>
+                    </a>
                   </Button>
-                ) : null}
-              </div>
+
+                  <Button asChild variant="whatsapp">
+                    <a
+                      href={whatsappUrl(
+                        centerInquiryMessage(center.name, center.city),
+                        center.whatsappNumber,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <WhatsAppIcon className="shrink-0" />
+                      <span className="md:hidden">Chat on WhatsApp</span>
+                      <span className="hidden md:inline">Contact Us</span>
+                    </a>
+                  </Button>
+
+                  {center.type === "channeling" || center.type === "both" ? (
+                    <Button
+                      variant="soft"
+                      className="sm:col-span-2"
+                      onClick={() => onViewDoctors(center.id)}
+                    >
+                      <Stethoscope className="shrink-0" />
+                      View Visiting Doctors
+                    </Button>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>

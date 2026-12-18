@@ -63,7 +63,13 @@ export const Route = createFileRoute("/")({
     const type = text("type");
     const day = text("day");
     return cleanSearch({
-      type: type === "channeling" || type === "collection" ? type : undefined,
+      type:
+        type === "channeling" ||
+        type === "collection" ||
+        type === "both" ||
+        type === "diagnostic"
+          ? type
+          : undefined,
       city: text("city"),
       center: text("center"),
       specialty: text("specialty"),
