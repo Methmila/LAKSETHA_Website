@@ -90,7 +90,8 @@ export const centers: Center[] = [
     address: "No. 00, Sample Road, Colombo 00",
     hours: "Daily 6:30 AM – 8:00 PM",
     phone: "+94 11 000 0001",
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Colombo+Sri+Lanka",
+    mapsUrl:
+      "https://www.google.com/maps/search/?api=1&query=Colombo+Sri+Lanka",
   },
   {
     id: "kandy",
@@ -145,7 +146,11 @@ export const doctors: Doctor[] = [
     specialty: "General Physician",
     qualifications: "MBBS, MD (Medicine)",
     sessions: [
-      { centerId: "colombo-main", days: ["monday", "thursday"], time: "4:00 PM – 6:30 PM" },
+      {
+        centerId: "colombo-main",
+        days: ["monday", "thursday"],
+        time: "4:00 PM – 6:30 PM",
+      },
       { centerId: "kandy", days: ["saturday"], time: "9:00 AM – 12:00 PM" },
     ],
   },
@@ -155,7 +160,11 @@ export const doctors: Doctor[] = [
     specialty: "Cardiologist",
     qualifications: "MBBS, MD, MRCP (UK)",
     sessions: [
-      { centerId: "colombo-main", days: ["tuesday", "friday"], time: "5:00 PM – 7:30 PM" },
+      {
+        centerId: "colombo-main",
+        days: ["tuesday", "friday"],
+        time: "5:00 PM – 7:30 PM",
+      },
     ],
   },
   {
@@ -164,8 +173,16 @@ export const doctors: Doctor[] = [
     specialty: "Pediatrician",
     qualifications: "MBBS, DCH, MD (Paediatrics)",
     sessions: [
-      { centerId: "colombo-main", days: ["wednesday"], time: "4:30 PM – 7:00 PM" },
-      { centerId: "kandy", days: ["monday", "friday"], time: "3:30 PM – 6:00 PM" },
+      {
+        centerId: "colombo-main",
+        days: ["wednesday"],
+        time: "4:30 PM – 7:00 PM",
+      },
+      {
+        centerId: "kandy",
+        days: ["monday", "friday"],
+        time: "3:30 PM – 6:00 PM",
+      },
     ],
   },
   {
@@ -174,7 +191,11 @@ export const doctors: Doctor[] = [
     specialty: "Dermatologist",
     qualifications: "MBBS, MD (Dermatology)",
     sessions: [
-      { centerId: "kandy", days: ["tuesday", "thursday"], time: "4:00 PM – 6:00 PM" },
+      {
+        centerId: "kandy",
+        days: ["tuesday", "thursday"],
+        time: "4:00 PM – 6:00 PM",
+      },
     ],
   },
   {
@@ -183,7 +204,11 @@ export const doctors: Doctor[] = [
     specialty: "ENT Surgeon",
     qualifications: "MBBS, MS (ORL), DOHNS",
     sessions: [
-      { centerId: "colombo-main", days: ["saturday"], time: "10:00 AM – 1:00 PM" },
+      {
+        centerId: "colombo-main",
+        days: ["saturday"],
+        time: "10:00 AM – 1:00 PM",
+      },
       { centerId: "kandy", days: ["wednesday"], time: "5:00 PM – 7:00 PM" },
     ],
   },
@@ -193,7 +218,11 @@ export const doctors: Doctor[] = [
     specialty: "Endocrinologist",
     qualifications: "MBBS, MD, MRCP (Endocrinology)",
     sessions: [
-      { centerId: "colombo-main", days: ["sunday"], time: "8:30 AM – 11:30 AM" },
+      {
+        centerId: "colombo-main",
+        days: ["sunday"],
+        time: "8:30 AM – 11:30 AM",
+      },
       { centerId: "kandy", days: ["saturday"], time: "2:00 PM – 4:30 PM" },
     ],
   },
@@ -208,6 +237,11 @@ export interface DiagnosticTest {
   name: string;
   /** Short patient-facing note, e.g. preparation needed. */
   note: string;
+  code?: string | null;
+  description?: string | null;
+  preparation?: string | null;
+  priceLkr?: number | null;
+  homeVisitAvailable?: boolean;
 }
 
 export interface TestCategory {
@@ -225,7 +259,11 @@ export const testCategories: TestCategory[] = [
     tests: [
       { id: "fbc", name: "Full Blood Count (FBC)", note: "No fasting needed" },
       { id: "esr", name: "ESR", note: "No fasting needed" },
-      { id: "blood-group", name: "Blood Grouping & Rh", note: "No fasting needed" },
+      {
+        id: "blood-group",
+        name: "Blood Grouping & Rh",
+        note: "No fasting needed",
+      },
     ],
   },
   {
@@ -233,8 +271,16 @@ export const testCategories: TestCategory[] = [
     name: "Diabetes & Blood Sugar",
     description: "Screening and long-term monitoring of blood glucose.",
     tests: [
-      { id: "fbs", name: "Fasting Blood Sugar (FBS)", note: "Fast for 8–10 hours" },
-      { id: "ppbs", name: "Post-Prandial Blood Sugar (PPBS)", note: "2 hours after a meal" },
+      {
+        id: "fbs",
+        name: "Fasting Blood Sugar (FBS)",
+        note: "Fast for 8–10 hours",
+      },
+      {
+        id: "ppbs",
+        name: "Post-Prandial Blood Sugar (PPBS)",
+        note: "2 hours after a meal",
+      },
       { id: "hba1c", name: "HbA1c", note: "No fasting needed" },
     ],
   },
@@ -243,8 +289,16 @@ export const testCategories: TestCategory[] = [
     name: "Heart & Cholesterol",
     description: "Cholesterol and fat levels linked to heart health.",
     tests: [
-      { id: "lipid-profile", name: "Lipid Profile", note: "Fast for 10–12 hours" },
-      { id: "total-cholesterol", name: "Total Cholesterol", note: "No fasting needed" },
+      {
+        id: "lipid-profile",
+        name: "Lipid Profile",
+        note: "Fast for 10–12 hours",
+      },
+      {
+        id: "total-cholesterol",
+        name: "Total Cholesterol",
+        note: "No fasting needed",
+      },
     ],
   },
   {
@@ -252,10 +306,26 @@ export const testCategories: TestCategory[] = [
     name: "Liver & Kidney",
     description: "How well your liver and kidneys are working.",
     tests: [
-      { id: "liver-profile", name: "Liver Profile (LFT)", note: "No fasting needed" },
-      { id: "kidney-profile", name: "Kidney Profile (RFT)", note: "No fasting needed" },
-      { id: "serum-creatinine", name: "Serum Creatinine", note: "No fasting needed" },
-      { id: "ufr", name: "Urine Full Report (UFR)", note: "Morning sample preferred" },
+      {
+        id: "liver-profile",
+        name: "Liver Profile (LFT)",
+        note: "No fasting needed",
+      },
+      {
+        id: "kidney-profile",
+        name: "Kidney Profile (RFT)",
+        note: "No fasting needed",
+      },
+      {
+        id: "serum-creatinine",
+        name: "Serum Creatinine",
+        note: "No fasting needed",
+      },
+      {
+        id: "ufr",
+        name: "Urine Full Report (UFR)",
+        note: "Morning sample preferred",
+      },
     ],
   },
   {
@@ -263,7 +333,11 @@ export const testCategories: TestCategory[] = [
     name: "Thyroid",
     description: "Hormone levels that control energy and metabolism.",
     tests: [
-      { id: "thyroid-panel", name: "Thyroid Panel (TSH, FT3, FT4)", note: "No fasting needed" },
+      {
+        id: "thyroid-panel",
+        name: "Thyroid Panel (TSH, FT3, FT4)",
+        note: "No fasting needed",
+      },
       { id: "tsh", name: "TSH", note: "No fasting needed" },
     ],
   },
@@ -284,6 +358,8 @@ export interface NewsItem {
   summary: string;
   content?: string | null | undefined;
   imageUrl?: string | null | undefined;
+  mediaType?: "image" | "video" | null | undefined;
+  videoUrl?: string | null | undefined;
   isFeaturedPhoto?: boolean | undefined;
   isPinned?: boolean | undefined;
   createdAt: string;

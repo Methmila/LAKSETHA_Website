@@ -8,6 +8,7 @@ import { Header } from "@/components/site/Header";
 import { fallbackNewsPosts, type NewsItem } from "@/data/clinicData";
 import { fetchNewsPosts } from "@/lib/backendApi";
 import { useLanguage } from "@/lib/i18n";
+import { MediaPlayer, MediaThumbnail } from "@/components/site/MediaCard";
 
 export const Route = createFileRoute("/news")({
   head: () => ({
@@ -44,6 +45,8 @@ function NewsPage() {
             summary: p.summary,
             content: p.content,
             imageUrl: p.image_url,
+            mediaType: p.media_type || "image",
+            videoUrl: p.video_url,
             isFeaturedPhoto: p.is_featured_photo,
             createdAt: p.created_at,
           }));
@@ -123,10 +126,12 @@ function NewsPage() {
               className="group cursor-pointer overflow-hidden rounded-3xl border border-border bg-card shadow-xs transition-all hover:-translate-y-1 hover:shadow-card"
             >
               <div className="aspect-[16/10] w-full overflow-hidden bg-secondary">
-                <img
-                  src={post.imageUrl || labTechnologistImg}
-                  alt={post.title}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                <MediaThumbnail
+                  imageUrl={post.imageUrl || labTechnologistImg}
+                  videoUrl={post.videoUrl}
+                  mediaType={post.mediaType}
+                  title={post.title}
+                  className="h-full w-full transition-transform duration-300 group-hover:scale-105"
                 />
               </div>
               <div className="p-5">
@@ -185,13 +190,21 @@ function NewsPage() {
               </button>
             </div>
 
-            {activePost.imageUrl && (
+            {activePost.mediaType === "video" && activePost.videoUrl ? (
+              <div className="mt-4">
+                <MediaPlayer
+                  imageUrl={activePost.imageUrl}
+                  videoUrl={activePost.videoUrl}
+                  title={activePost.title}
+                />
+              </div>
+            ) : activePost.imageUrl ? (
               <img
                 src={activePost.imageUrl}
                 alt={activePost.title}
                 className="mt-4 max-h-80 w-full rounded-2xl object-cover"
               />
-            )}
+            ) : null}
 
             <p className="mt-4 text-base font-medium text-foreground">{activePost.summary}</p>
             {activePost.content && (

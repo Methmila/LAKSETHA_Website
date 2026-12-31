@@ -2,7 +2,7 @@ import {
   fetchCenters,
   fetchDiagnosticTests,
   fetchDoctorsWithSchedules,
-} from './backendApi';
+} from "./backendApi";
 import {
   centers as fallbackCenters,
   doctors as fallbackDoctors,
@@ -13,23 +13,23 @@ import {
   type Doctor,
   type DoctorSession,
   type TestCategory,
-} from '../data/clinicData';
+} from "../data/clinicData";
 
 const VALID_DAYS = new Set<Day>([
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-  'sunday',
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
 ]);
 
 function normalizeCenterType(type?: string | null): CenterType {
-  if (type === 'both') return 'both';
-  if (type === 'collection') return 'collection';
-  if (type === 'diagnostic') return 'diagnostic';
-  return 'channeling';
+  if (type === "both") return "both";
+  if (type === "collection") return "collection";
+  if (type === "diagnostic") return "diagnostic";
+  return "channeling";
 }
 
 export interface LiveClinicData {
@@ -47,7 +47,7 @@ export async function loadLiveClinicData(): Promise<LiveClinicData> {
 
   // 1. Map Centers
   let mappedCenters: Center[] = fallbackCenters;
-  if (centersRes.status === 'fulfilled' && centersRes.value.length > 0) {
+  if (centersRes.status === "fulfilled" && centersRes.value.length > 0) {
     mappedCenters = centersRes.value
       .filter((c) => c.is_active)
       .map((c) => ({
@@ -67,7 +67,7 @@ export async function loadLiveClinicData(): Promise<LiveClinicData> {
 
   // 2. Map Doctors & Group Schedules by Center + Time Slot
   let mappedDoctors: Doctor[] = fallbackDoctors;
-  if (doctorsRes.status === 'fulfilled' && doctorsRes.value.length > 0) {
+  if (doctorsRes.status === "fulfilled" && doctorsRes.value.length > 0) {
     mappedDoctors = doctorsRes.value
       .filter((d) => d.is_active)
       .map((d) => {
@@ -99,8 +99,8 @@ export async function loadLiveClinicData(): Promise<LiveClinicData> {
           id: d.id,
           name: d.name,
           specialty: d.specialty,
-          qualifications: d.qualifications || '',
-          gender: d.gender === 'female' ? 'female' : 'male',
+          qualifications: d.qualifications || "",
+          gender: d.gender === "female" ? "female" : "male",
           imageUrl: d.image_url,
           sessions: Array.from(sessionMap.values()),
         };
@@ -109,32 +109,35 @@ export async function loadLiveClinicData(): Promise<LiveClinicData> {
 
   // 3. Map Diagnostic Tests Grouped by Category
   let mappedCategories: TestCategory[] = fallbackTestCategories;
-  if (testsRes.status === 'fulfilled' && testsRes.value.length > 0) {
+  if (testsRes.status === "fulfilled" && testsRes.value.length > 0) {
     const categoryMap = new Map<string, TestCategory>();
 
     for (const t of testsRes.value) {
       if (!t.is_active) continue;
-      const catName = t.category || 'Diagnostic Tests';
-      const catId = catName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const catName = t.category || "Diagnostic Tests";
+      const catId = catName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const codeMatch = `${t.description || ""} ${t.preparation || ""}`.match(
+        /(?:code\s*:?\s*|#)([A-Za-z0-9-]+)/i,
+      );
 
       if (!categoryMap.has(catName)) {
         categoryMap.set(catName, {
           id: catId,
           name: catName,
-          description: t.description || 'Laboratory diagnostic testing service.',
+          description: "Laboratory diagnostic testing service.",
           tests: [],
         });
       }
 
-      const noteParts = [
-        t.preparation,
-        t.price_lkr ? `LKR ${Number(t.price_lkr).toLocaleString()}` : null,
-      ].filter(Boolean);
-
       categoryMap.get(catName)!.tests.push({
         id: t.id,
         name: t.name,
-        note: noteParts.length > 0 ? noteParts.join(' · ') : 'No special preparation needed',
+        code: codeMatch?.[1] || null,
+        description: t.description,
+        preparation: t.preparation,
+        priceLkr: t.price_lkr,
+        homeVisitAvailable: t.home_visit_available,
+        note: t.preparation || "No special preparation needed",
       });
     }
 

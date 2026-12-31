@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { About } from "@/components/site/About";
-import { Booking, EMPTY_BOOKING, type BookingState } from "@/components/site/Booking";
+import {
+  Booking,
+  EMPTY_BOOKING,
+  type BookingState,
+} from "@/components/site/Booking";
 import { Centers } from "@/components/site/Centers";
 import { Doctors } from "@/components/site/Doctors";
 import { Footer, FloatingWhatsApp } from "@/components/site/Footer";
@@ -11,7 +15,6 @@ import { Hero } from "@/components/site/Hero";
 import { Tests } from "@/components/site/Tests";
 import {
   DAYS,
-  HOME_VISIT_ID,
   centers as fallbackCenters,
   doctors as fallbackDoctors,
   testCategories as fallbackTestCategories,
@@ -36,6 +39,7 @@ interface HomeSearch {
   center?: string;
   specialty?: string;
   day?: Day;
+  test?: string;
 }
 
 type HomeSearchPatch = { [K in keyof HomeSearch]?: HomeSearch[K] | undefined };
@@ -47,10 +51,12 @@ function cleanSearch(values: HomeSearchPatch): HomeSearch {
   if (values.center) next.center = values.center;
   if (values.specialty) next.specialty = values.specialty;
   if (values.day) next.day = values.day;
+  if (values.test) next.test = values.test;
   return next;
 }
 
-const TITLE = "Laksetha Diagnostic Service | Lab Tests & Doctor Channeling in Sri Lanka";
+const TITLE =
+  "Laksetha Diagnostic Service | Lab Tests & Doctor Channeling in Sri Lanka";
 const DESCRIPTION =
   "Accurate laboratory testing, home-visit blood collection and specialist doctor channeling. Find a center, see doctor timetables and book on WhatsApp.";
 
@@ -74,6 +80,7 @@ export const Route = createFileRoute("/")({
       center: text("center"),
       specialty: text("specialty"),
       day: DAYS.find((d) => d.id === day)?.id,
+      test: text("test"),
     });
   },
   head: () => ({
@@ -99,10 +106,13 @@ function Index() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [booking, setBooking] = useState<BookingState>(EMPTY_BOOKING);
+  const [testSearch, setTestSearch] = useState("");
 
   const [centers, setCenters] = useState<Center[]>(fallbackCenters);
   const [doctors, setDoctors] = useState<Doctor[]>(fallbackDoctors);
-  const [testCategories, setTestCategories] = useState<TestCategory[]>(fallbackTestCategories);
+  const [testCategories, setTestCategories] = useState<TestCategory[]>(
+    fallbackTestCategories,
+  );
 
   useEffect(() => {
     let active = true;
@@ -111,6 +121,19 @@ function Index() {
       setCenters(live.centers);
       setDoctors(live.doctors);
       setTestCategories(live.testCategories);
+      if (search.test) {
+        setBooking((prev) => ({
+          ...prev,
+          mode: "test",
+          testId: search.test!,
+        }));
+        requestAnimationFrame(() =>
+          document.getElementById("booking")?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          }),
+        );
+      }
     });
     return () => {
       active = false;
@@ -127,9 +150,14 @@ function Index() {
   };
 
   const channeling = channelingCenters(centers);
-  const centerId = channeling.some((c) => c.id === search.center) ? search.center : undefined;
+  const centerId = channeling.some((c) => c.id === search.center)
+    ? search.center
+    : undefined;
 
-  const visibleCenters = filterCenters(centers, { type: search.type, city: search.city });
+  const visibleCenters = filterCenters(centers, {
+    type: search.type,
+    city: search.city,
+  });
   const visibleDoctors = filterDoctors(doctors, {
     centerId,
     specialty: search.specialty,
@@ -138,7 +166,8 @@ function Index() {
 
   const bookDoctor = (doctor: Doctor) => {
     const session =
-      doctor.sessions.find((s) => s.centerId === centerId) ?? doctor.sessions[0];
+      doctor.sessions.find((s) => s.centerId === centerId) ??
+      doctor.sessions[0];
     setBooking((prev) => ({
       ...prev,
       mode: "channeling",
@@ -149,11 +178,43 @@ function Index() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen text-foreground">
       <Header />
-      <main>
-        <Hero />
-        <About />
+      <main className="lg:pl-28 lg:pr-[88px] xl:pr-24">
+        <Hero
+          searchValue={testSearch}
+          onSearchChange={setTestSearch}
+          categories={testCategories}
+          onSearchSubmit={(query) => {
+            setTestSearch(query);
+            void navigate({
+              to: "/tests",
+              search: { q: query || undefined, highlight: undefined },
+            });
+          }}
+          onTestSelect={(testId) => {
+            const test = testCategories
+              .flatMap((category) =>
+                category.tests.map((item) => ({ item, category })),
+              )
+              .find(({ item }) => item.id === testId);
+            void navigate({
+              to: "/tests",
+              search: {
+                q: test?.item.name,
+                highlight: testId,
+              },
+            });
+          }}
+        />
+        <Tests
+          categories={testCategories}
+          searchTerm={testSearch}
+          onBookTest={(testId) => {
+            setBooking((prev) => ({ ...prev, mode: "test", testId }));
+            scrollToSection("booking");
+          }}
+        />
         <Centers
           centers={visibleCenters}
           cities={getCities(centers)}
@@ -177,20 +238,16 @@ function Index() {
           onCenterChange={(center) => updateSearch({ center })}
           onSpecialtyChange={(specialty) => updateSearch({ specialty })}
           onDayChange={(day) => updateSearch({ day })}
-          onClear={() => updateSearch({ center: undefined, specialty: undefined, day: undefined })}
+          onClear={() =>
+            updateSearch({
+              center: undefined,
+              specialty: undefined,
+              day: undefined,
+            })
+          }
           onBook={bookDoctor}
         />
-        <Tests
-          categories={testCategories}
-          onBookTest={(testId) => {
-            setBooking((prev) => ({ ...prev, mode: "test", testId }));
-            scrollToSection("booking");
-          }}
-          onHomeVisit={() => {
-            setBooking((prev) => ({ ...prev, mode: "test", location: HOME_VISIT_ID }));
-            scrollToSection("booking");
-          }}
-        />
+        <About />
         <Booking
           value={booking}
           onChange={setBooking}

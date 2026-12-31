@@ -5,19 +5,26 @@ import { contact } from "@/data/clinicData";
 import { useLanguage } from "@/lib/i18n";
 import { useSiteSettings } from "@/lib/siteSettings";
 import { WhatsAppIcon } from "./icons";
+import { normalizeSriLankanPhone } from "@/lib/whatsapp";
 
 export function Footer() {
   const { t } = useLanguage();
   const settings = useSiteSettings();
 
-  const cleanWa = settings.whatsapp_number.replace(/\D/g, "");
+  const cleanWa = normalizeSriLankanPhone(settings.whatsapp_number || settings.emergency_hotline);
   const defaultWa = `https://api.whatsapp.com/send?phone=${cleanWa}&text=${encodeURIComponent(
-    "Hello Laksetha Diagnostic Service, I would like to inquire about your services."
+    "Hello Laksetha Diagnostic Service, I would like to inquire about your services.",
   )}`;
 
   const workingHours = [
-    { label: settings.hours_weekday_label, value: settings.hours_weekday_value },
-    { label: settings.hours_weekend_label, value: settings.hours_weekend_value },
+    {
+      label: settings.hours_weekday_label,
+      value: settings.hours_weekday_value,
+    },
+    {
+      label: settings.hours_weekend_label,
+      value: settings.hours_weekend_value,
+    },
   ].filter((item) => item.label.trim() || item.value.trim());
 
   const socials = [
@@ -28,8 +35,8 @@ export function Footer() {
   ].filter((s) => s.url.trim());
 
   return (
-    <footer className="border-t border-border bg-card text-foreground">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
+    <footer className="px-3 pb-4 pt-8 text-foreground sm:px-6 lg:pl-28">
+      <div className="glass-card mx-auto grid max-w-6xl gap-10 p-6 sm:p-8 md:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
             <img
@@ -46,7 +53,9 @@ export function Footer() {
             </div>
             <span className="text-lg font-bold">{contact.name}</span>
           </div>
-          <p className="text-sm leading-relaxed text-muted-foreground">{t("footer.tagline")}</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {t("footer.tagline")}
+          </p>
           <div className="flex flex-wrap gap-2 pt-2">
             {socials.map((s) => (
               <a
@@ -63,7 +72,9 @@ export function Footer() {
         </div>
 
         <div>
-          <h3 className="text-sm font-bold tracking-wider uppercase">{t("footer.quickLinks")}</h3>
+          <h3 className="text-sm font-bold tracking-wider uppercase">
+            {t("footer.quickLinks")}
+          </h3>
           <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
             <li>
               <a href="/#about" className="hover:text-primary">
@@ -86,7 +97,10 @@ export function Footer() {
               </a>
             </li>
             <li>
-              <Link to="/news" className="font-semibold text-primary hover:underline">
+              <Link
+                to="/news"
+                className="font-semibold text-primary hover:underline"
+              >
                 {t("footer.newsPosts")}
               </Link>
             </li>
@@ -94,13 +108,19 @@ export function Footer() {
         </div>
 
         <div>
-          <h3 className="text-sm font-bold tracking-wider uppercase">{t("footer.workingHours")}</h3>
+          <h3 className="text-sm font-bold tracking-wider uppercase">
+            {t("footer.workingHours")}
+          </h3>
           <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
             {workingHours.map((item, idx) => (
               <li key={idx} className="flex items-start gap-2">
                 <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div>
-                  {item.label && <div className="font-medium text-foreground">{item.label}</div>}
+                  {item.label && (
+                    <div className="font-medium text-foreground">
+                      {item.label}
+                    </div>
+                  )}
                   {item.value && <div>{item.value}</div>}
                 </div>
               </li>
@@ -109,7 +129,9 @@ export function Footer() {
         </div>
 
         <div>
-          <h3 className="text-sm font-bold tracking-wider uppercase">{t("footer.contactDesk")}</h3>
+          <h3 className="text-sm font-bold tracking-wider uppercase">
+            {t("footer.contactDesk")}
+          </h3>
           <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
             <li className="flex items-center gap-2">
               <Phone className="size-4 shrink-0 text-primary" />
@@ -122,7 +144,10 @@ export function Footer() {
             </li>
             <li className="flex items-center gap-2">
               <Mail className="size-4 shrink-0 text-primary" />
-              <a href={`mailto:${settings.email}`} className="hover:text-primary">
+              <a
+                href={`mailto:${settings.email}`}
+                className="hover:text-primary"
+              >
                 {settings.email}
               </a>
             </li>
@@ -141,7 +166,7 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-border/60 py-5 text-center text-xs text-muted-foreground">
+      <div className="mx-auto mt-4 max-w-6xl py-4 text-center text-xs text-muted-foreground">
         © {new Date().getFullYear()} {contact.name}. {t("footer.rights")}
       </div>
     </footer>
@@ -150,20 +175,61 @@ export function Footer() {
 
 export function FloatingWhatsApp() {
   const settings = useSiteSettings();
-  const cleanWa = settings.whatsapp_number.replace(/\D/g, "");
+  const cleanWa = normalizeSriLankanPhone(settings.whatsapp_number || settings.emergency_hotline);
   const defaultWa = `https://api.whatsapp.com/send?phone=${cleanWa}&text=${encodeURIComponent(
-    "Hello Laksetha Diagnostic Service, I have an inquiry."
+    "Hello Laksetha Diagnostic Service, I have an inquiry.",
   )}`;
 
   return (
-    <a
-      href={defaultWa}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Chat with Laksetha Diagnostic Service on WhatsApp"
-      className="fixed right-5 bottom-5 z-50 flex size-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition-transform hover:scale-105"
-    >
-      <WhatsAppIcon className="size-7" />
-    </a>
+    <>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed top-4 right-5 bottom-5 z-40 hidden w-14 flex-col items-center gap-3 lg:flex"
+      >
+        <span className="glass-brand-rail flex min-h-0 w-full flex-1 flex-col items-center justify-between overflow-hidden rounded-full px-1.5 py-5">
+          <span className="size-1.5 shrink-0 rounded-full bg-blue-600 shadow-[0_0_0_4px_rgba(37,99,235,0.12)]" />
+          <span className="h-8 w-px shrink-0 bg-gradient-to-b from-blue-500/35 to-transparent" />
+          <span className="flex-1" />
+          <span
+            className="whitespace-nowrap text-center font-extrabold leading-none tracking-[0.12em] text-[#0b2447]"
+            style={{
+              writingMode: "vertical-rl",
+              transform: "rotate(180deg)",
+              fontSize: "clamp(12px, 1.5vh, 14.5px)",
+            }}
+          >
+            Laksetha Diagnostic Center
+          </span>
+          <span className="my-4 size-1.5 shrink-0 rounded-full bg-blue-600/80" />
+          <span
+            className="whitespace-nowrap rounded-full border border-blue-400/20 bg-blue-500/10 px-1.5 py-3 text-[10.5px] font-bold uppercase leading-none tracking-[0.22em] text-blue-700"
+            style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
+          >
+            Trust <span className="text-blue-400">•</span> Test{" "}
+            <span className="text-blue-400">•</span> Care
+          </span>
+          <span className="flex-1" />
+          <span className="h-12 w-px shrink-0 bg-gradient-to-b from-[#0b2447]/20 to-emerald-500/45" />
+        </span>
+        <a
+          href={defaultWa}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chat with Laksetha Diagnostic Service on WhatsApp"
+          className="pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition-transform hover:scale-105"
+        >
+          <WhatsAppIcon className="size-7" />
+        </a>
+      </div>
+      <a
+        href={defaultWa}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Chat with Laksetha Diagnostic Service on WhatsApp"
+        className="fixed bottom-4 right-4 z-30 flex size-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition-transform hover:scale-105 lg:hidden"
+      >
+        <WhatsAppIcon className="size-7" />
+      </a>
+    </>
   );
 }
